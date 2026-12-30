@@ -66,7 +66,11 @@ public class TimerViewModel : ObservableObject
         // Önceki açılıştan yarım kalan seans, yoksa null.
         _session = repository.GetActive();
         _progress.PropertyChanged += (_, _) => ShowStatus();
-        _settings.PropertyChanged += (_, _) => Notify(nameof(BreakText));
+        _settings.PropertyChanged += (_, _) =>
+        {
+            Notify(nameof(BreakText));
+            ShowStatus();
+        };
         Status = CreateStatus();
         ReloadTasks();
         SelectTask(_session?.TaskId);
@@ -550,7 +554,7 @@ public class TimerViewModel : ObservableObject
 
     private void ShowStatus() => Status = CreateStatus();
 
-    private PlayerStatus CreateStatus() => new(_progress.Xp, _progress.Day, _progress.Today, Summary);
+    private PlayerStatus CreateStatus() => new(_progress.Xp, _progress.Day, _progress.Today, _settings.Current.DailyGoalMinutes, Summary);
 
     private bool TryReadMinutes(out int minutes)
     {

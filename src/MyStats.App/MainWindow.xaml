@@ -284,7 +284,12 @@
                             <TextBlock Text="{Binding Status.TodayFocusText}"
                                        HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                         </DockPanel>
-                        <DockPanel Margin="0,8,0,0">
+                        <ProgressBar Style="{StaticResource ThinProgressBar}" Margin="0,8,0,0"
+                                     Value="{Binding Status.GoalRatio, Mode=OneWay}"
+                                     AutomationProperties.Name="Günlük hedef" />
+                        <TextBlock Text="{Binding Status.GoalText}" FontSize="13" Margin="0,6,0,0"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                        <DockPanel Margin="0,12,0,0">
                             <TextBlock Text="Biten görev" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,8,1"
                                        Foreground="{StaticResource MutedTextBrush}" />
                             <TextBlock Text="{Binding Status.TodayTasksText}"
@@ -700,7 +705,26 @@
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="Mola süresi (dakika)" Margin="0,0,0,10" />
+                            <DockPanel>
+                                <TextBox DockPanel.Dock="Right" Text="{Binding GoalText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource NumberBox}" MaxLength="3" Margin="12,0,0,0"
+                                         AutomationProperties.Name="Günlük hedef (dakika)" />
+                                <TextBlock Text="Günlük odak hedefi (dakika)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding GoalErrorText}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource ErrorTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GoalErrorText}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <TextBlock Text="Mola süresi (dakika)" Margin="0,16,0,10" />
                             <app:ChoicePanel>
                                     <RadioButton Content="Otomatik" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
                                                  AutomationProperties.Name="Otomatik mola"
