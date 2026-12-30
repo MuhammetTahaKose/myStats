@@ -1,128 +1,149 @@
 <Window x:Class="MyStats.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="myStats" Width="436" Height="650" MinWidth="320" MinHeight="470"
+        Title="myStats" Width="1120" Height="720" MinWidth="320" MinHeight="470"
+        WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
         Foreground="{StaticResource TextBrush}"
-        FontFamily="Segoe UI" FontSize="15">
+        FontFamily="Segoe UI" FontSize="15"
+        SizeChanged="Window_SizeChanged">
 
-    <!-- Sekme değiştirmek yalnızca görünen ekranı değiştirir, süren seans etkilenmez. -->
-    <TabControl Style="{StaticResource ScreenTabs}">
+    <!-- Ekran değiştirmek yalnızca görünen ekranı değiştirir, süren seans etkilenmez. -->
+    <TabControl x:Name="Screens" Style="{StaticResource ScreenTabs}" SelectionChanged="Screens_SelectionChanged">
 
-        <TabItem Header="Sayaç" Style="{StaticResource ScreenTab}">
-            <!-- Viewbox, yer daralınca kartı orantılı küçültür. DownOnly: büyük pencerede kart büyümez. -->
-            <Viewbox StretchDirection="DownOnly" Margin="16,0,16,16">
-                <Border Width="360" Padding="28" CornerRadius="14" BorderThickness="1"
-                        Background="{StaticResource CardBrush}"
-                        BorderBrush="{StaticResource CardBorderBrush}">
-                    <StackPanel>
+        <TabItem x:Name="TimerScreen" Header="Sayaç" Tag="{StaticResource TimerIcon}"
+                 Style="{StaticResource ScreenTab}">
+            <!-- Viewbox, yer daralınca sütunu orantılı küçültür. DownOnly: büyük pencerede sütun büyümez. -->
+            <Viewbox StretchDirection="DownOnly" Margin="16,16,16,0">
+                <StackPanel Width="360">
 
-                        <TextBlock x:Name="StatusText" HorizontalAlignment="Center"
-                                   Foreground="{StaticResource MutedTextBrush}" />
+                    <!-- Halkanın ölçüsünü ve sürenin yazı boyutunu ApplyLayout pencere genişliğine göre verir. -->
+                    <Grid x:Name="RingArea" HorizontalAlignment="Center">
+
+                        <!-- Eksi kenar boşluğu parıltıyı halkanın dışına taşırır, sütunun ölçüsü değişmez. -->
+                        <Ellipse x:Name="Glow" Margin="-270" Opacity="0.5" IsHitTestVisible="False"
+                                 Fill="{StaticResource GlowBrush}" />
 
                         <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen kırmızı daire -->
-                        <Grid x:Name="RingArea" Width="240" Height="240" Margin="0,20,0,0">
-                            <Ellipse Stroke="{StaticResource RingTrackBrush}" StrokeThickness="10" />
-                            <Ellipse x:Name="ProgressRing" Width="240" Height="240"
-                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="10"
-                                     RenderTransformOrigin="0.5,0.5">
-                                <!-- Çizim sağdan (saat 3 yönü) başlar, -90 derece çevirince tepeden başlar. -->
-                                <Ellipse.RenderTransform>
-                                    <RotateTransform Angle="-90" />
-                                </Ellipse.RenderTransform>
-                            </Ellipse>
-                            <TextBlock x:Name="TimeText" FontSize="60" FontWeight="Light"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
+                        <Ellipse Stroke="{StaticResource RingTrackBrush}" StrokeThickness="10" />
+                        <Ellipse x:Name="ProgressRing" StrokeDashCap="Round"
+                                 Stroke="{StaticResource AccentBrush}" StrokeThickness="10"
+                                 RenderTransformOrigin="0.5,0.5">
+                            <!-- Çizim sağdan (saat 3 yönü) başlar, -90 derece çevirince tepeden başlar. -->
+                            <Ellipse.RenderTransform>
+                                <RotateTransform Angle="-90" />
+                            </Ellipse.RenderTransform>
+                            <Ellipse.Effect>
+                                <DropShadowEffect Color="{StaticResource AccentColor}" BlurRadius="28"
+                                                  ShadowDepth="0" Opacity="0.6" />
+                            </Ellipse.Effect>
+                        </Ellipse>
 
-                        <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
-                        <StackPanel x:Name="DurationPanel" Margin="0,24,0,12">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <TextBlock Text="Süre (dakika)" VerticalAlignment="Center" Margin="0,0,12,0"
-                                           Foreground="{StaticResource MutedTextBrush}" />
-                                <TextBox x:Name="MinutesBox" Style="{StaticResource NumberBox}" MaxLength="3"
-                                         AutomationProperties.Name="Süre (dakika)"
-                                         TextChanged="MinutesBox_TextChanged" />
+                        <TextBlock x:Name="TimeText" FontWeight="Light"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <TextBlock x:Name="StatusText" Margin="0,104,0,0"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </Grid>
+
+                    <!-- Yüksekliği sabittir: içindekiler değişince halka yerinden oynamaz. -->
+                    <Grid Height="176" Margin="0,20,0,0">
+                        <StackPanel>
+                            <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
+                            <StackPanel x:Name="DurationPanel" Margin="0,0,0,8">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="Süre (dakika)" VerticalAlignment="Center" Margin="0,0,12,0"
+                                               Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBox x:Name="MinutesBox" Style="{StaticResource NumberBox}" MaxLength="3"
+                                             AutomationProperties.Name="Süre (dakika)"
+                                             TextChanged="MinutesBox_TextChanged" />
+                                </StackPanel>
+                                <TextBlock x:Name="ErrorText" Height="20" Margin="0,8,0,0" FontSize="13"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{StaticResource ErrorTextBrush}" />
                             </StackPanel>
-                            <TextBlock x:Name="ErrorText" Height="20" Margin="0,8,0,0" FontSize="13"
-                                       HorizontalAlignment="Center"
-                                       Foreground="{StaticResource ErrorTextBrush}" />
-                        </StackPanel>
 
-                        <!-- Hangi düğmelerin görüneceğine MainWindow.xaml.cs karar verir. -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button x:Name="StartButton" Content="Başlat" IsDefault="True"
-                                    Style="{StaticResource PrimaryButton}" Click="StartButton_Click" />
-                            <Button x:Name="PauseButton" Content="Duraklat"
-                                    Style="{StaticResource PrimaryButton}" Click="PauseButton_Click" />
-                            <Button x:Name="ResumeButton" Content="Sürdür"
-                                    Style="{StaticResource PrimaryButton}" Click="ResumeButton_Click" />
-                            <Button x:Name="EndButton" Content="Bitir"
-                                    Style="{StaticResource SecondaryButton}" Click="EndButton_Click" />
-                            <Button x:Name="NewSessionButton" Content="Yeni seans"
-                                    Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
+                            <!-- Hangi düğmelerin görüneceğine MainWindow.xaml.cs karar verir. -->
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <Button x:Name="StartButton" Content="Başlat" IsDefault="True" Width="180"
+                                        Style="{StaticResource PrimaryButton}" Click="StartButton_Click" />
+                                <Button x:Name="PauseButton" Content="Duraklat"
+                                        Style="{StaticResource PrimaryButton}" Click="PauseButton_Click" />
+                                <Button x:Name="ResumeButton" Content="Sürdür"
+                                        Style="{StaticResource PrimaryButton}" Click="ResumeButton_Click" />
+                                <Button x:Name="EndButton" Content="Bitir"
+                                        Style="{StaticResource SecondaryButton}" Click="EndButton_Click" />
+                                <Button x:Name="NewSessionButton" Content="Yeni seans"
+                                        Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
+                            </StackPanel>
                         </StackPanel>
+                    </Grid>
 
-                    </StackPanel>
-                </Border>
+                </StackPanel>
             </Viewbox>
         </TabItem>
 
-        <TabItem Header="Geçmiş" Style="{StaticResource ScreenTab}">
-            <Grid Margin="16,0,16,16">
+        <TabItem Header="Geçmiş" Tag="{StaticResource HistoryIcon}" Style="{StaticResource ScreenTab}">
+            <!-- MaxWidth: geniş pencerede satırlar uzamaz, liste ortada dar bir sütun olarak kalır. -->
+            <DockPanel MaxWidth="600" Margin="16,24,16,0">
 
-                <!-- Satırların kaynağını (ItemsSource) MainWindow.xaml.cs verir. -->
-                <ListBox x:Name="HistoryList" Style="{StaticResource HistoryListBox}"
-                         AutomationProperties.Name="Geçmiş">
-                    <ListBox.ItemTemplate>
-                        <!-- Bir satırın kalıbı. Her HistoryItem için bir kez kullanılır, Binding o nesneden okur. -->
-                        <DataTemplate>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding WorkedText}"
-                                           FontSize="17" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="12,0,0,0" />
-                                <StackPanel>
-                                    <TextBlock Text="{Binding StartedAtText}" TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <Ellipse x:Name="ResultDot" Width="8" Height="8" Margin="0,1,7,0"
-                                                 StrokeThickness="1.5"
-                                                 Stroke="{StaticResource MutedTextBrush}" />
-                                        <TextBlock Text="{Binding ResultText}" FontSize="13"
-                                                   Foreground="{StaticResource MutedTextBrush}" />
+                <TextBlock DockPanel.Dock="Top" Text="Geçmiş" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16" />
+
+                <Grid>
+                    <!-- Satırların kaynağını (ItemsSource) MainWindow.xaml.cs verir. -->
+                    <ListBox x:Name="HistoryList" Style="{StaticResource HistoryListBox}"
+                             AutomationProperties.Name="Geçmiş listesi">
+                        <ListBox.ItemTemplate>
+                            <!-- Bir satırın kalıbı. Her HistoryItem için bir kez kullanılır, Binding o nesneden okur. -->
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WorkedText}"
+                                               FontSize="17" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding StartedAtText}" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                            <Ellipse x:Name="ResultDot" Width="8" Height="8" Margin="0,1,7,0"
+                                                     StrokeThickness="1.5"
+                                                     Stroke="{StaticResource MutedTextBrush}" />
+                                            <TextBlock Text="{Binding ResultText}" FontSize="13"
+                                                       Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
-                            </DockPanel>
-                            <DataTemplate.Triggers>
-                                <!-- Tamamlanan seansın noktası kırmızı ve dolu, erken bitenin içi boştur. -->
-                                <DataTrigger Binding="{Binding IsCompleted}" Value="True">
-                                    <Setter TargetName="ResultDot" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                    <Setter TargetName="ResultDot" Property="Stroke" Value="{StaticResource AccentBrush}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <!-- Tamamlanan seansın noktası dolu, erken bitenin içi boştur.
+                                         Kırmızı yalnızca "şu an" demektir, geçmişte kullanılmaz. -->
+                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                        <Setter TargetName="ResultDot" Property="Fill" Value="{StaticResource TextBrush}" />
+                                        <Setter TargetName="ResultDot" Property="Stroke" Value="{StaticResource TextBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                <!-- Yalnızca liste boşken görünür. İlk satır eklenince kendiliğinden gizlenir. -->
-                <StackPanel VerticalAlignment="Center" Margin="24">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Items.Count, ElementName=HistoryList}" Value="0">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Text="Henüz biten seans yok" FontSize="17"
-                               TextAlignment="Center" TextWrapping="Wrap" />
-                    <TextBlock Text="En az 1 dakika çalıştığın seanslar bitince burada görünür."
-                               Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
-                               Foreground="{StaticResource MutedTextBrush}" />
-                </StackPanel>
+                    <!-- Yalnızca liste boşken görünür. İlk satır eklenince kendiliğinden gizlenir. -->
+                    <StackPanel VerticalAlignment="Center" Margin="24">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count, ElementName=HistoryList}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Henüz biten seans yok" FontSize="17"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="En az 1 dakika çalıştığın seanslar bitince burada görünür."
+                                   Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </StackPanel>
+                </Grid>
 
-            </Grid>
+            </DockPanel>
         </TabItem>
 
     </TabControl>
