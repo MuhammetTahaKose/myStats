@@ -1,0 +1,89 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+using MyStats.Data;
+
+namespace MyStats.App.Tests;
+
+/// <summary>Elle ilerletilen saat. Böylece 25 dakikalık seans testte beklenmeden biter.</summary>
+public sealed class FakeClock(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start;
+
+    public override TimeZoneInfo LocalTimeZone { get; } = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+    public override DateTimeOffset GetUtcNow() => _now;
+
+    public void Advance(double minutes) => _now = _now.AddMinutes(minutes);
+}
+
+/// <summary>Penceresiz uygulama: gerçek view model, geçici klasörde gerçek veritabanı ve sahte saat.</summary>
+public sealed class TestApp : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "myStats-test-" + Guid.NewGuid());
+
+    // İstanbul saatiyle 1 Ocak 2026, 17:00.
+    public TestApp()
+    {
+        Database = new Database(Path.Combine(_folder, "test.db"));
+        Database.Prepare();
+        Main = Open();
+    }
+
+    public FakeClock Clock { get; } = new(new DateTimeOffset(2026, 1, 1, 14, 0, 0, TimeSpan.Zero));
+
+    public Database Database { get; }
+
+    public MainViewModel Main { get; private set; }
+
+    public TimerViewModel Timer => Main.Timer;
+
+    /// <summary>Kullanıcıya gösterilecek hata mesajları. Uygulamada bunların yerine pencere açılır.</summary>
+    public List<string> Errors { get; } = [];
+
+    /// <summary>Uygulamayı kapatıp açmayı taklit eder: view model yenidir, veritabanı aynıdır.</summary>
+    public void Restart()
+    {
+        Main = Open();
+        Timer.Tick();
+    }
+
+    /// <summary>Verilen süre kadar çalışıp seansı bitirir.</summary>
+    public void WorkAndEnd(double minutes)
+    {
+        Timer.StartCommand.Execute(null);
+        Clock.Advance(minutes);
+        Timer.EndCommand.Execute(null);
+    }
+
+    public void Execute(string sql)
+    {
+        using SqliteConnection connection = Database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    public int ReadNumber(string sql)
+    {
+        using SqliteConnection connection = Database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Bu andan sonra XP yazmayı engeller, seans bitişi de onunla birlikte geri alınır.</summary>
+    public void BreakXpWriting() => Execute(
+        """
+        CREATE TRIGGER fail_xp BEFORE INSERT ON xp_events
+        BEGIN
+            SELECT RAISE(ABORT, 'deneme hatası');
+        END
+        """);
+
+    public void RepairXpWriting() => Execute("DROP TRIGGER fail_xp");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private MainViewModel Open() => new(Database, Clock, Errors.Add);
+}
