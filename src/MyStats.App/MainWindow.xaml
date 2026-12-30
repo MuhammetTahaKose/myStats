@@ -83,13 +83,13 @@
 
                             <TextBlock x:Name="TimeText" Text="{Binding TimeText}" FontWeight="Light"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding StatusText}" Margin="0,104,0,0"
+                            <TextBlock x:Name="StatusLine" Text="{Binding StatusText}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{StaticResource MutedTextBrush}" />
                         </Grid>
 
                         <!-- Yüksekliği sabittir: içindekiler değişince halka yerinden oynamaz. -->
-                        <Grid Height="176" Margin="0,20,0,0">
+                        <Grid Height="232" Margin="0,20,0,0">
                             <StackPanel x:Name="SessionPanel">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
@@ -101,8 +101,24 @@
                                     </Style>
                                 </StackPanel.Style>
 
+                                <!-- Hazırken görev seçici, seans sürerken aynı yerde görevin adı -->
+                                <Grid Width="300" Height="40">
+                                    <ComboBox Style="{StaticResource Picker}" AutomationProperties.Name="Görev"
+                                              ItemsSource="{Binding TaskChoices}" SelectedItem="{Binding SelectedTask}"
+                                              Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Text="{Binding SessionTaskTitle}" TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
+                                </Grid>
+
                                 <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
-                                <StackPanel Margin="0,0,0,8">
+                                <StackPanel Margin="0,10,0,14">
                                     <StackPanel.Style>
                                         <Style TargetType="StackPanel">
                                             <Setter Property="Visibility" Value="Hidden" />
@@ -121,9 +137,6 @@
                                                  Style="{StaticResource NumberBox}" MaxLength="3"
                                                  AutomationProperties.Name="Süre (dakika)" />
                                     </StackPanel>
-                                    <TextBlock Text="{Binding ErrorText}" Height="20" Margin="0,8,0,0" FontSize="13"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{StaticResource ErrorTextBrush}" />
                                 </StackPanel>
 
                                 <!-- Hangi düğmelerin görüneceğini TimerViewModel'in durumu belirler. -->
@@ -142,11 +155,23 @@
                                             Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
                                 </StackPanel>
 
-                                <!-- Yalnızca hazır ekranında görünür: sıradaki adımı tek cümleyle söyler. -->
-                                <TextBlock x:Name="NextStepText" Text="{Binding Status.NextStepText}"
+                                <!-- Yalnızca hazır ekranında görünür: sıradaki adımı, yanlış süre yazıldıysa hatayı söyler. -->
+                                <TextBlock x:Name="NextStepText"
                                            Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}"
-                                           Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap"
-                                           Foreground="{StaticResource MutedTextBrush}" />
+                                           Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding ErrorText}" />
+                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ErrorText}" Value="">
+                                                    <Setter Property="Text" Value="{Binding Status.NextStepText}" />
+                                                    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
 
                             <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
@@ -174,6 +199,31 @@
                                     <TextBlock Text="{Binding Status.NextStepText}" FontSize="13" Margin="0,4,0,0"
                                                HorizontalAlignment="Center"
                                                Foreground="{StaticResource MutedTextBrush}" />
+
+                                    <!-- Seansın görevi. Tamamlanınca XP'si yukarıdaki toplama eklenir. -->
+                                    <Border Width="300" Margin="0,10,0,0" Padding="4,3,12,3" CornerRadius="10" BorderThickness="1"
+                                            Background="{StaticResource CardBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SummaryTask}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <DockPanel DataContext="{Binding SummaryTask}">
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource CompleteButton}"
+                                                    AutomationProperties.Name="{Binding ToggleName}"
+                                                    Command="{Binding DataContext.ToggleTaskCommand, ElementName=TimerBoard}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding XpText}" FontSize="13"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource MutedTextBrush}" />
+                                            <TextBlock Text="{Binding Title}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Border>
                                 </StackPanel>
                             </DockPanel>
                         </Grid>
@@ -352,7 +402,7 @@
             </DockPanel>
         </TabItem>
 
-        <TabItem Header="Geçmiş" Tag="{StaticResource HistoryIcon}" Style="{StaticResource ScreenTab}">
+        <TabItem x:Name="HistoryScreen" Header="Geçmiş" Tag="{StaticResource HistoryIcon}" Style="{StaticResource ScreenTab}">
             <!-- MaxWidth: geniş pencerede satırlar uzamaz, liste ortada dar bir sütun olarak kalır. -->
             <DockPanel MaxWidth="600" Margin="16,24,16,0">
 
@@ -369,14 +419,14 @@
                                                FontSize="17" FontWeight="SemiBold"
                                                VerticalAlignment="Center" Margin="12,0,0,0" />
                                     <StackPanel>
-                                        <TextBlock Text="{Binding StartedAtText}" TextTrimming="CharacterEllipsis" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel Margin="0,4,0,0">
                                             <Ellipse x:Name="ResultDot" Width="8" Height="8" Margin="0,1,7,0"
                                                      StrokeThickness="1.5"
                                                      Stroke="{StaticResource MutedTextBrush}" />
-                                            <TextBlock Text="{Binding ResultText}" FontSize="13"
+                                            <TextBlock Text="{Binding DetailText}" FontSize="13" TextTrimming="CharacterEllipsis"
                                                        Foreground="{StaticResource MutedTextBrush}" />
-                                        </StackPanel>
+                                        </DockPanel>
                                     </StackPanel>
                                 </DockPanel>
                                 <DataTemplate.Triggers>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyStats.Data;
 using MyStats.Domain;
 
@@ -9,6 +10,8 @@ namespace MyStats.App;
 /// <remarks>MainWindow.xaml bu özellikleri adlarıyla okur: {Binding LevelText} gibi.</remarks>
 public class PlayerStatus
 {
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
     /// <param name="summary">Seans yeni bittiyse sonucu, yoksa null.</param>
     public PlayerStatus(XpSnapshot xp, DateOnly today, SessionSummary? summary)
     {
@@ -54,9 +57,26 @@ public class PlayerStatus
             return $"XP için en az {XpRules.MinWorkedForXp.TotalMinutes} dakika çalışmak gerekir";
         }
 
-        return summary.StreakXp == 0
-            ? $"Odak {summary.FocusXp}"
-            : $"Odak {summary.FocusXp}, günün serisi {summary.StreakXp}";
+        List<string> parts = [];
+
+        if (summary.FocusXp > 0)
+        {
+            parts.Add($"odak {summary.FocusXp}");
+        }
+
+        if (summary.StreakXp > 0)
+        {
+            parts.Add($"günün serisi {summary.StreakXp}");
+        }
+
+        if (summary.TaskXp > 0)
+        {
+            parts.Add($"görev {summary.TaskXp}");
+        }
+
+        string text = string.Join(", ", parts);
+
+        return char.ToUpper(text[0], Turkish) + text[1..];
     }
 
     private static string DescribeStreak(Streak streak, bool isTodayWorked)

@@ -8,17 +8,19 @@ namespace MyStats.Domain;
 /// <param name="IsCompleted">Seçilen sürenin tamamı çalışıldı mı?</param>
 /// <param name="FocusXp">Çalışılan dakikaların XP'si.</param>
 /// <param name="StreakXp">Günün ilk XP veren seansıysa seri XP'si, değilse 0.</param>
+/// <param name="TaskXp">Seansın görevi özetteyken tamamlandıysa onun XP'si, değilse 0.</param>
 /// <param name="Before">Seanstan önceki seviye.</param>
-/// <param name="After">Seanstan sonraki seviye.</param>
+/// <param name="After">Seanstan ve görevden sonraki seviye.</param>
 public record SessionSummary(
     TimeSpan Worked,
     bool IsCompleted,
     int FocusXp,
     int StreakXp,
+    int TaskXp,
     LevelProgress Before,
     LevelProgress After)
 {
-    public int GainedXp => FocusXp + StreakXp;
+    public int GainedXp => FocusXp + StreakXp + TaskXp;
 
     public bool IsLevelUp => After.Level > Before.Level;
 
@@ -41,7 +43,14 @@ public record SessionSummary(
             IsCompleted: session.IsFinished(endedAt),
             focusXp,
             StreakXp: totalXpAfter - totalXpBefore - focusXp,
+            TaskXp: 0,
             LevelProgress.FromTotalXp(totalXpBefore),
             LevelProgress.FromTotalXp(totalXpAfter));
     }
+
+    /// <summary>Görev tamamlanınca veya geri alınınca özetin yeni hali. Eski özet değişmez.</summary>
+    /// <param name="taskXp">Görevin XP'si, geri alındıysa 0.</param>
+    /// <param name="totalXp">Görev kaydedildikten sonra veritabanından yeniden okunan toplam XP.</param>
+    public SessionSummary WithTaskXp(int taskXp, int totalXp) =>
+        this with { TaskXp = taskXp, After = LevelProgress.FromTotalXp(totalXp) };
 }

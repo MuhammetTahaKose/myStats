@@ -41,6 +41,9 @@ public class TasksViewModel : ObservableObject
         Reload();
     }
 
+    /// <summary>Bir görev eklenince, değişince veya silinince haber verir. O anda kayıt tamamlanmıştır.</summary>
+    public event Action? Changed;
+
     /// <summary>Formdaki görevi ekler veya düzenlenen görevi kaydeder.</summary>
     public ICommand SaveCommand { get; }
 
@@ -132,6 +135,7 @@ public class TasksViewModel : ObservableObject
         if (_editing == null ? TryAdd() : TryChange(_editing))
         {
             ClearForm();
+            Changed?.Invoke();
         }
     }
 
@@ -192,11 +196,16 @@ public class TasksViewModel : ObservableObject
         CancelEditOf(item);
 
         // Görev ancak kaydedildikten sonra değişir. Kaydedilemezse satır eski halinde kalır.
-        _guard.Try(() =>
+        bool isSaved = _guard.Try(() =>
         {
             item.Task = item.IsCompleted ? _completer.Reopen(item.Task, Now) : _completer.Complete(item.Task, Now);
             _progress.Reload();
         });
+
+        if (isSaved)
+        {
+            Changed?.Invoke();
+        }
     }
 
     private void Delete(TaskItem item)
@@ -209,6 +218,7 @@ public class TasksViewModel : ObservableObject
         {
             CancelEditOf(item);
             Items.Remove(item);
+            Changed?.Invoke();
         }
     }
 

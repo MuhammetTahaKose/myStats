@@ -19,6 +19,9 @@ public partial class MainWindow : Window
     // Pencere bundan genişse geniş pano, darsa tek sütun görünür.
     private const double WideLayoutMinWidth = 840;
 
+    // Dar ve bundan kısa pencerede halka küçülür, yoksa altındaki yazılar okunmayacak kadar küçülürdü.
+    private const double ShortLayoutMaxHeight = 600;
+
     private const int FadeMilliseconds = 250;
     private const int ScreenChangeMilliseconds = 150;
     private const int RewardMilliseconds = 600;
@@ -40,6 +43,7 @@ public partial class MainWindow : Window
     // Uygulama gece yarısından sonra açık kalırsa seri ve "bugün" bilgisi yenilensin diye.
     private readonly DispatcherTimer _dayTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
+    private readonly MainViewModel _viewModel;
     private readonly TimerViewModel _timer;
     private readonly TasksViewModel _tasks;
     private readonly FrameworkElement _navigationBar;
@@ -47,8 +51,10 @@ public partial class MainWindow : Window
     // Seans sürerken dikkat dağıtan parçalar gizlidir. null: ekran daha hiç çizilmedi.
     private bool? _isFocusMode;
 
-    private bool _isWide;
     private bool? _isGlowStrong;
+
+    // Özette en son gösterilen seviye. Görev tamamlanınca seviyenin değişip değişmediği buradan anlaşılır.
+    private int _shownLevel;
 
     public MainWindow(MainViewModel viewModel)
     {
@@ -56,20 +62,21 @@ public partial class MainWindow : Window
 
         // XAML'daki bütün Binding'ler bu nesneden başlar.
         DataContext = viewModel;
+        _viewModel = viewModel;
         _timer = viewModel.Timer;
         _tasks = viewModel.Tasks;
 
         // Küçük ekranda pencere görünen alandan taşmasın.
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
-        ApplyLayout(Width);
+        ApplyLayout(new Size(Width, Height));
 
         // Çubuk stilin içinde tanımlıdır, stil uygulanmadan bulunamaz.
         Screens.ApplyTemplate();
         _navigationBar = (FrameworkElement)Screens.Template.FindName("NavigationBar", Screens);
 
         _timer.PropertyChanged += Timer_PropertyChanged;
-        _timer.SessionFinished += _ => PlaySummary(_timer.Summary!);
+        _timer.SessionFinished += _ => PlaySummary(_timer.Summary!, isNew: true);
         _tasks.PropertyChanged += Tasks_PropertyChanged;
         _tasks.Items.CollectionChanged += Tasks_CollectionChanged;
         _refreshTimer.Tick += (_, _) => _timer.Tick();
@@ -83,7 +90,7 @@ public partial class MainWindow : Window
         _timer.Tick();
     }
 
-    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width);
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize);
 
     private void Screens_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -104,6 +111,10 @@ public partial class MainWindow : Window
         if (TasksScreen.IsSelected)
         {
             _tasks.Reload();
+        }
+        else if (HistoryScreen.IsSelected)
+        {
+            _viewModel.ReloadHistory();
         }
 
         ShowState();
@@ -142,6 +153,11 @@ public partial class MainWindow : Window
                 ShowState();
                 break;
 
+            // Özet açıkken görev tamamlandı veya geri alındı.
+            case nameof(TimerViewModel.Summary) when _timer is { IsSummary: true, Summary: { } summary }:
+                PlaySummary(summary, isNew: false);
+                break;
+
             // Özette halkayı PlaySummary doldurur, burada dokunulmaz.
             case nameof(TimerViewModel.RingProgress) when !_timer.IsSummary:
                 Motion.Set(this, RingProgressProperty, _timer.RingProgress);
@@ -149,16 +165,18 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Halkayı ve yazıları pencere genişliğine göre boyutlandırır. Seansa dokunmaz.</summary>
-    private void ApplyLayout(double windowWidth)
+    /// <summary>Halkayı ve yazıları pencere boyutuna göre boyutlandırır. Seansa dokunmaz.</summary>
+    private void ApplyLayout(Size window)
     {
-        bool isWide = windowWidth >= WideLayoutMinWidth;
-        _isWide = isWide;
-        double ringSize = isWide ? 300 : 240;
+        bool isWide = window.Width >= WideLayoutMinWidth;
+        double ringSize = isWide ? 300 : window.Height >= ShortLayoutMaxHeight ? 240 : 180;
 
         RingArea.Width = ringSize;
         RingArea.Height = ringSize;
         SetTimeFontSize();
+
+        // Durum yazısı ("Odak") sürenin altında durur, halka küçülünce ona yaklaşır.
+        StatusLine.Margin = new Thickness(0, ringSize / 3 + 16, 0, 0);
 
         // Dar pencerede sütun küçültüldüğü için cümle bir boy büyük yazılır.
         NextStepText.FontSize = isWide ? 13 : 15;
@@ -184,13 +202,7 @@ public partial class MainWindow : Window
     }
 
     // Özetteki "1 sa 28 dk" yazısı "25:00"dan uzundur, halkaya sığması için küçülür.
-    private void SetTimeFontSize() => TimeText.FontSize = (_timer?.IsSummary == true, _isWide) switch
-    {
-        (true, true) => 48,
-        (true, false) => 40,
-        (false, true) => 72,
-        (false, false) => 60,
-    };
+    private void SetTimeFontSize() => TimeText.FontSize = RingArea.Width * (_timer?.IsSummary == true ? 0.16 : 0.245);
 
     /// <summary>Durum veya ekran değişince görünümü ona uydurur.</summary>
     private void ShowState()
@@ -210,18 +222,23 @@ public partial class MainWindow : Window
         _refreshTimer.IsEnabled = _timer.IsRunning;
     }
 
-    /// <summary>Özetin hareketlerini bir kez başlatır. Animasyonlar kapalıysa son durum doğrudan görünür.</summary>
-    private void PlaySummary(SessionSummary summary)
+    /// <summary>Özetin hareketlerini başlatır. Animasyonlar kapalıysa son durum doğrudan görünür.</summary>
+    /// <param name="isNew">false: özet zaten açıktı, sayılar sıfırdan değil bulundukları yerden devam eder.</param>
+    private void PlaySummary(SessionSummary summary, bool isNew)
     {
+        int oldLevel = isNew ? summary.Before.Level : _shownLevel;
+        _shownLevel = summary.After.Level;
+
         Motion.Animate(this, RingProgressProperty, to: 1, FadeMilliseconds);
-        Motion.Animate(this, ShownXpProperty, to: summary.GainedXp, RewardMilliseconds, from: 0);
+        Motion.Animate(this, ShownXpProperty, to: summary.GainedXp, RewardMilliseconds, from: isNew ? 0 : null);
         Motion.Animate(
-            NewXpBar, RangeBase.ValueProperty, to: summary.After.Ratio, RewardMilliseconds, from: summary.OldRatio);
+            NewXpBar, RangeBase.ValueProperty, to: summary.After.Ratio, RewardMilliseconds,
+            from: isNew || _shownLevel != oldLevel ? summary.OldRatio : null);
 
         // Önceki özetin sayısı aynıysa değer değişmez ve yazı kendiliğinden yenilenmez.
         DrawGainedXp();
 
-        if (summary.IsLevelUp && Motion.IsEnabled)
+        if (_shownLevel > oldLevel && Motion.IsEnabled)
         {
             ((Storyboard)Resources["LevelUpWave"]).Begin(this);
         }

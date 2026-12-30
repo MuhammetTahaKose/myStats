@@ -63,7 +63,7 @@ public class TimerViewModelTests : IDisposable
         Assert.Equal(("Tamamlandı", "25 dk", 1), (Timer.StatusText, Timer.TimeText, Timer.RingProgress));
         Assert.Equal(85, Timer.Summary!.GainedXp);
         Assert.Equal("Seviye 2", Timer.Status.LevelText);
-        Assert.Equal("25 dk", Assert.Single(_app.Main.History).WorkedText);
+        Assert.Equal("25 dk", Assert.Single(_app.History).WorkedText);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class TimerViewModelTests : IDisposable
         _app.WorkAndEnd(minutes: 0.5);
 
         Assert.True(Timer.IsReady);
-        Assert.Empty(_app.Main.History);
+        Assert.Empty(_app.History);
     }
 
     [Theory]
@@ -152,7 +152,7 @@ public class TimerViewModelTests : IDisposable
 
         Assert.True(Timer.IsSummary);
         Assert.Equal("25 dk", Timer.TimeText);
-        Assert.Single(_app.Main.History);
+        Assert.Single(_app.History);
     }
 
     [Theory]
@@ -169,7 +169,7 @@ public class TimerViewModelTests : IDisposable
         Assert.Equal((TimerState.SaveFailed, "Kaydedilemedi"), (Timer.State, Timer.StatusText));
         Assert.True(Timer.HasSession);
         Assert.Contains("deneme hatası", Assert.Single(_app.Dialogs.Errors));
-        Assert.Empty(_app.Main.History);
+        Assert.Empty(_app.History);
 
         _app.RepairXpWriting();
         _app.Clock.Advance(5);
@@ -178,7 +178,7 @@ public class TimerViewModelTests : IDisposable
         // Beklerken geçen 5 dakika çalışma sayılmaz.
         Assert.True(Timer.IsSummary);
         Assert.Equal(Math.Min((int)minutes, 25) * 3 + 10, Timer.Summary!.GainedXp);
-        Assert.Single(_app.Main.History);
+        Assert.Single(_app.History);
     }
 
     [Fact]
