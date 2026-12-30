@@ -1,5 +1,7 @@
 # myStats
 
+[![Testler](https://github.com/MuhammetTahaKose/myStats/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MuhammetTahaKose/myStats/actions/workflows/tests.yml)
+
 Odak seanslarını XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
 Proje yolun başında. v0.2.0 bir odak sayacı ve biten seansların geçmişini içeriyor, XP ve seri sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
@@ -100,3 +102,7 @@ dotnet publish src/MyStats.App -c Release -r win-x64 --self-contained true -o pu
 ```
 
 Son komut `publish` klasörüne .NET'i de içeren tek bir `.exe` yazar. Bu dosya `dotnet run` komutundan farklı olarak gerçek veri klasörünü, `myStats` klasörünü kullanır.
+
+### 6. Otomatik testler
+
+Gönderilen her dal, GitHub'da temiz bir Windows bilgisayarında derlenir ve bütün testler çalıştırılır. Adımlar [tests.yml](.github/workflows/tests.yml) dosyasında, sonuçlar [Actions](https://github.com/MuhammetTahaKose/myStats/actions) sayfasındadır. En üstteki rozet (badge) `main` dalının son durumunu gösterir.

@@ -1,0 +1,42 @@
+# Gönderilen her dalı temiz bir Windows bilgisayarında derler ve testleri çalıştırır.
+name: Testler
+
+# Ne zaman çalışır: herhangi bir dal gönderilince. Etiketler (tag) bunu başlatmaz.
+on:
+  push:
+    branches:
+      - "**"
+
+# İş akışı kodu okuyabilir, depoda hiçbir şeyi değiştiremez.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Derle ve test et
+    # WPF yalnızca Windows'ta derlenir.
+    runs-on: windows-latest
+    # Takılan bir test bilgisayarı saatlerce meşgul etmesin.
+    timeout-minutes: 15
+
+    steps:
+      - name: Kodu indir
+        uses: actions/checkout@v7
+        with:
+          # Sonraki adımların GitHub anahtarına ihtiyacı yok.
+          persist-credentials: false
+
+      - name: .NET SDK'yı hazırla
+        uses: actions/setup-dotnet@v6
+        with:
+          # Sürüm tek yerden okunur, bilgisayardaki derlemeyle aynı kurala uyar.
+          global-json-file: global.json
+
+      - name: Paketleri indir
+        run: dotnet restore
+
+      - name: Derle
+        run: dotnet build --configuration Release --no-restore
+
+      - name: Testleri çalıştır
+        run: dotnet test --configuration Release --no-build
