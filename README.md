@@ -2,14 +2,28 @@
 
 Odak seanslarını ve görevleri XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
-Proje yolun başında. v0.6.0 bir odak sayacı, görevler, mola, istatistikler, biten seansların geçmişi, XP, seviye ve seri içeriyor. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
 
-## İndir ve çalıştır
+| | |
+|---|---|
+| ![Süren seans: kırmızı halka ve kalan süre](docs/images/sayac.png) | ![Seans sonu özeti: kazanılan XP ve mola düğmesi](docs/images/ozet.png) |
+| ![Görev listesi](docs/images/gorevler.png) | ![Haftalık süre, saat dağılımı ve ısı haritası](docs/images/istatistik.png) |
 
-1. [Releases](https://github.com/MuhammetTahaKose/myStats/releases) sayfasından en yeni `.exe` dosyasını indir.
-2. Dosyayı aç. Kurulum yoktur, .NET kurman da gerekmez. 64 bit Windows 11 gerekir.
+Görüntülerdeki kayıtlar deneme için uydurulmuştur.
 
-Dosya dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yayıncı" uyarısı gösterebilir.
+## Kur
+
+64 bit Windows 11 gerekir. .NET kurman gerekmez.
+
+1. [Releases](https://github.com/MuhammetTahaKose/myStats/releases) sayfasından en yeni sürümün `-kurulum.exe` dosyasını indir ve aç.
+2. Kurulum yönetici izni istemez, uygulamayı Başlat menüsüne ekler.
+
+Kurmak istemezsen aynı sayfadaki `-win-x64.exe` dosyasını indirip doğrudan açabilirsin. İkisi aynı uygulamadır ve aynı kayıtları kullanır.
+
+Dosyalar dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yayıncı" uyarısı gösterebilir.
+
+- **Güncellemek:** Yeni sürümün kurulum dosyasını aç. Uygulama açıksa önce kapatılır, süren seans kaybolmaz.
+- **Kaldırmak:** Windows Ayarları'nda "Yüklü uygulamalar" listesinden kaldır. Kayıtların silinmez.
 
 ## Nasıl kullanılır
 
@@ -17,7 +31,16 @@ Dosya dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yay
 2. **Sayaç** ekranında görevi ve süreyi (25, 50, 90 dakika veya özel) seç, "Başlat"a bas. Görev seçmek zorunlu değildir.
 3. Seans bitince özette görevi tamamla. Önerilen molayı başlatabilir veya yeni seansa geçebilirsin.
 
-Mola, çalışılan süre 50 dakikadan azsa 5, 90 dakikadan azsa 10, daha fazlaysa 15 dakikadır. Kaydedilmez ve XP vermez. Bitince yeni seans kendiliğinden başlamaz.
+Mola kaydedilmez ve XP vermez. Bitince yeni seans kendiliğinden başlamaz.
+
+## Ayarlar
+
+Değişiklikler hemen geçerli olur, kaydetmek gerekmez.
+
+- **Günlük odak hedefi:** Varsayılan 60 dakikadır. Pencere genişken panodaki "Bugün" bölümü hedefe kalan süreyi gösterir. Hedefe ulaşmak ayrıca XP vermez.
+- **Mola süresi:** 5, 10, 15 dakika veya otomatik. Otomatik mola, 50 dakikadan az çalışınca 5, 90 dakikadan az çalışınca 10, daha fazlasında 15 dakikadır.
+- **Bildirim, küçük sayaç ve klavye kısayolu:** Her biri ayrı ayrı kapatılabilir.
+- **Windows ile birlikte başla:** Kapalı gelir. Açılırsa uygulama oturum açılınca pencere göstermeden tepside başlar.
 
 ## XP, seviye ve seri
 
@@ -38,7 +61,7 @@ Mola, çalışılan süre 50 dakikadan azsa 5, 90 dakikadan azsa 10, daha fazlay
 
 - **Sistem tepsisi:** Seans veya mola varken pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder. Windows 11 yeni simgeleri oktaki gizli bölüme koyar, oradan görev çubuğuna sürüklenebilir.
 - **Küçük sayaç:** Seans sürerken başka bir programa geçince ekranın üstünde görünür. Sürüklenir, üstüne gelince düğmeleri çıkar, çift tıklayınca pencere açılır.
-- **Kısayol:** Ctrl+Alt+F9 her programdayken seansı başlatır, duraklatır veya sürdürür.
+- **Kısayol:** Ctrl+Alt+F9, her programdayken seansı başlatır, duraklatır veya sürdürür.
 - **Bildirim:** Süre dolunca pencere önde değilse Windows bildirimi çıkar.
 
 ## Verilerin nerede duruyor
@@ -51,10 +74,20 @@ Seansların ve görevlerin yalnızca kendi bilgisayarında, şu dosyada durur:
 
 Klasörü açmak için `%LOCALAPPDATA%\myStats` yazısını Dosya Gezgini'nin adres çubuğuna yapıştır.
 
-- Veri `.exe` dosyasından ayrıdır. `.exe` dosyasını silmek, taşımak veya yeni sürümle değiştirmek onları silmez.
+- Veri uygulamadan ayrıdır. Uygulamayı kaldırmak veya güncellemek kayıtları silmez.
 - Yeni sürüm eski dosyayı ilk açılışta günceller, kayıtların yerinde kalır. Güncellemeden önceki hali aynı yerdeki `yedekler` klasörüne kopyalanır. Güncellenen dosya daha eski bir sürümle açılmaz.
-- Yedek almak için uygulamayı kapat ve `mystats.db` dosyasını başka bir yere kopyala.
 - Kod `dotnet run` ile çalıştırılınca veri ayrı bir klasöre, `%LOCALAPPDATA%\myStats-dev` içine yazılır. Denemeler böylece gerçek seanslara karışmaz.
+
+## Yedekleme
+
+**Ayarlar** ekranındaki **Yedek al** düğmesi bütün kayıtları ve ayarları seçtiğin yere tek dosya olarak yazar. Bilgisayar bozulursa diye yedeği başka bir diskte veya bulut klasöründe tut.
+
+**Geri yükle** düğmesi kayıtların yerine yedektekileri koyar:
+
+- Şimdiki kayıtların bir kopyası önce `yedekler` klasörüne alınır.
+- Bozuk dosya, başka bir programın dosyası veya daha yeni bir sürümün yedeği kabul edilmez, kayıtların değişmez.
+- Eski bir sürümün yedeği yüklenirken güncellenir.
+- Seans veya mola sürerken kullanılamaz.
 
 ## Geliştirme ortamı
 
@@ -116,7 +149,7 @@ git clone https://github.com/MuhammetTahaKose/myStats.git
 
 İnen `myStats` klasörünü Visual Studio 2026 ile aç.
 
-### 5. Çalıştır, test et, yayın dosyasını üret
+### 5. Çalıştır, test et, kurulum dosyasını üret
 
 ```powershell
 dotnet run --project src/MyStats.App
@@ -127,7 +160,17 @@ dotnet test
 ```
 
 ```powershell
-dotnet publish src/MyStats.App -c Release -r win-x64 --self-contained true -o publish
+powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-Son komut `publish` klasörüne .NET'i de içeren tek bir `.exe` yazar. Bu dosya `dotnet run` komutundan farklı olarak gerçek veri klasörünü, `myStats` klasörünü kullanır.
+Son komut `publish` klasörüne iki dosya yazar: .NET'i de içeren tek bir `.exe` ve kurulum dosyası. Kurulum dosyasını üreten [Inno Setup](https://jrsoftware.org/isinfo.php) ilk çalıştırmada aynı klasöre indirilir, bilgisayarına kurulmaz. Üretilen `.exe`, `dotnet run` komutundan farklı olarak gerçek veri klasörünü, `myStats` klasörünü kullanır.
+
+### Klasörler
+
+| Klasör | İçinde ne var |
+|---|---|
+| `src/MyStats.Domain` | Oyun kuralları: seans, XP, seviye, seri. Ekranı ve veritabanını bilmez |
+| `src/MyStats.Data` | SQLite veritabanı ve migration dosyaları |
+| `src/MyStats.App` | WPF ekranları ve view model'ler |
+| `tests` | Üçünün testleri |
+| `installer` | Kurulum dosyasını üreten betikler |
