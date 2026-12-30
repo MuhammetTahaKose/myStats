@@ -46,6 +46,22 @@ public class StatisticsViewModelTests : IDisposable
         Assert.Equal("30 dk", page.WeekText);
     }
 
+    [Fact]
+    public void HeatDays_FillWeeksAsColumns()
+    {
+        _app.WorkAndEnd(minutes: 25);
+        IReadOnlyList<HeatDay> days = Open().HeatDays;
+
+        Assert.Equal(7 * 26, days.Count);
+
+        // Son sütun bu haftadır. Perşembe dördüncü satırdır, cuma ve sonrası henüz gelmedi.
+        Assert.Equal(new HeatDay(1, true, "1 Oca 2026: 25 dk"), days[3 * 26 + 25]);
+        Assert.Equal(new HeatDay(0, false, "31 Ara 2025: 0 dk"), days[2 * 26 + 25]);
+        Assert.Null(days[4 * 26 + 25].Level);
+        Assert.Equal("7 Tem 2025: 0 dk", days[0].Description);
+        Assert.Equal(3, days.Count(day => day.Level == null));
+    }
+
     private StatisticsPage Open()
     {
         _app.Main.Statistics.Reload();
