@@ -28,12 +28,16 @@ public partial class App : Application
 
         Database database = new(databasePath);
         FocusSessionRepository repository = new(database);
+        SessionFinisher finisher = new(database, TimeZoneInfo.Local);
         FocusSession? activeSession;
         IReadOnlyList<FocusSession> finishedSessions;
 
         try
         {
             database.Prepare();
+
+            // v0.2.0 ile biten seansların XP'si yoktur, burada bir kez tamamlanır.
+            finisher.AwardMissing(DateTimeOffset.UtcNow);
             activeSession = repository.GetActive();
             finishedSessions = repository.GetFinished();
         }
@@ -52,6 +56,6 @@ public partial class App : Application
         }
 
         // Pencere, ihtiyacı olan nesneleri kendisi oluşturmaz, buradan alır (dependency injection).
-        new MainWindow(repository, activeSession, finishedSessions).Show();
+        new MainWindow(repository, finisher, activeSession, finishedSessions).Show();
     }
 }
