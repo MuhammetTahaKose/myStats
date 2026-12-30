@@ -37,4 +37,27 @@ public class LocalDayTests
         Assert.Equal(new DateOnly(2026, 12, 31), LocalDay.Of(session, Istanbul));
         Assert.Equal(new DateOnly(2027, 1, 1), LocalDay.Of(session.EndedAt!.Value, Istanbul));
     }
+
+    [Fact]
+    public void Start_IsLocalMidnight()
+    {
+        TimeZoneInfo istanbul = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
+
+        Assert.Equal(
+            new DateTimeOffset(2025, 12, 31, 21, 0, 0, TimeSpan.Zero),
+            LocalDay.GetStart(new DateOnly(2026, 1, 1), istanbul));
+    }
+
+    [Fact]
+    public void Start_WhenMidnightDoesNotExist_IsFirstMomentOfDay()
+    {
+        // Şili'de saatler 6 Eylül 2026'da 00:00'dan 01:00'a alınır.
+        TimeZoneInfo santiago = TimeZoneInfo.FindSystemTimeZoneById("America/Santiago");
+        DateOnly day = new(2026, 9, 6);
+        DateTimeOffset start = LocalDay.GetStart(day, santiago);
+
+        Assert.Equal(day, LocalDay.Of(start, santiago));
+        // Windows bu geçişi 23:59:59.999 olarak tutar, bu yüzden bir tick değil bir saniye geriye bakılır.
+        Assert.Equal(day.AddDays(-1), LocalDay.Of(start.AddSeconds(-1), santiago));
+    }
 }
