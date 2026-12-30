@@ -27,6 +27,7 @@ public class Database
 
     /// <summary>
     /// Dosya yoksa oluşturur, eksik migration'ları sırayla çalıştırır. Her açılışta çağrılabilir.
+    /// Var olan dosyayı güncellemeden önce yedeğini alır.
     /// </summary>
     /// <exception cref="DatabaseTooNewException">Dosya daha yeni bir sürüme ait.</exception>
     public void Prepare()
@@ -43,10 +44,42 @@ public class Database
             throw new DatabaseTooNewException(databaseVersion, knownVersion);
         }
 
-        foreach (Migration migration in _migrations.Where(migration => migration.Number > databaseVersion))
+        List<Migration> missing = _migrations.Where(migration => migration.Number > databaseVersion).ToList();
+
+        // Numara 0 ise dosya yenidir, içinde korunacak bir şey yoktur.
+        // Yedek yazılamazsa hata çıkar ve güncelleme hiç başlamaz.
+        if (missing.Count > 0 && databaseVersion > 0)
+        {
+            BackUp(GetUpdateBackupPath(databaseVersion));
+        }
+
+        foreach (Migration migration in missing)
         {
             Run(connection, migration);
         }
+    }
+
+    /// <summary>
+    /// Veritabanının tam bir kopyasını verilen dosyaya yazar. Aynı adda dosya varsa yerine geçer,
+    /// kopyalama yarıda kalırsa eski dosya olduğu gibi durur.
+    /// </summary>
+    public void BackUp(string backupPath)
+    {
+        string fullPath = Path.GetFullPath(backupPath);
+        string unfinishedPath = fullPath + ".tmp";
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.Delete(unfinishedPath);
+
+        // Dosya kopyalamak yerine SQLite'ın kendi yolu (Online Backup API) kullanılır:
+        // o sırada bir yazma sürse bile kopya yarım kalmış veri içermez.
+        using (SqliteConnection source = OpenConnection())
+        using (SqliteConnection target = new Database(unfinishedPath, []).OpenConnection())
+        {
+            source.BackupDatabase(target);
+        }
+
+        // Ad değiştirmek tek adımdır. Yarım kalan kopya hiçbir zaman gerçek yedeğin adını taşımaz.
+        File.Move(unfinishedPath, fullPath, overwrite: true);
     }
 
     /// <summary>Açık bir bağlantı verir. Kapatmak çağıranın işidir (using).</summary>
@@ -77,6 +110,12 @@ public class Database
             throw;
         }
     }
+
+    // Yedek, güncellenmeden önceki yapının numarasını taşır: yedekler\guncelleme-oncesi-3.db
+    private string GetUpdateBackupPath(int databaseVersion) => Path.Combine(
+        Path.GetDirectoryName(Path.GetFullPath(_path))!,
+        "yedekler",
+        $"guncelleme-oncesi-{databaseVersion}.db");
 
     // Tablo değişikliği ve yeni numara aynı transaction içindedir: ya ikisi de yazılır ya hiçbiri.
     // Commit satırına ulaşılamazsa using, transaction'ı kapatırken her şeyi geri alır (rollback).

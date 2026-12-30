@@ -101,6 +101,78 @@ public class DatabaseTests : IDisposable
     }
 
     [Fact]
+    public void Prepare_OlderDatabase_BacksUpBeforeUpdating()
+    {
+        Database old = new(_path, Migration.LoadAll().Take(3).ToList());
+        old.Prepare();
+        Execute(old, ValidSession);
+
+        new Database(_path).Prepare();
+
+        // Yedek, güncellenmemiş yapıyı taşır: eski sürüm onu açabilir.
+        Database backup = new(UpdateBackupPath(3), Migration.LoadAll().Take(3).ToList());
+        backup.Prepare();
+        Assert.Equal(3, ReadNumber(backup, "PRAGMA user_version"));
+        Assert.Equal(1, ReadNumber(backup, "SELECT COUNT(*) FROM focus_sessions"));
+    }
+
+    [Fact]
+    public void Prepare_NewOrCurrentDatabase_MakesNoBackup()
+    {
+        new Database(_path).Prepare();
+        new Database(_path).Prepare();
+
+        Assert.Equal([_path], Directory.GetFileSystemEntries(_folder));
+    }
+
+    [Fact]
+    public void Prepare_WhenBackupFails_DoesNotUpdate()
+    {
+        Database old = new(_path, Migration.LoadAll().Take(3).ToList());
+        old.Prepare();
+        Execute(old, ValidSession);
+
+        // Yedek klasörünün adında bir dosya varsa klasör oluşturulamaz.
+        File.WriteAllText(Path.Combine(_folder, "yedekler"), "");
+
+        Assert.ThrowsAny<IOException>(new Database(_path).Prepare);
+        Assert.Equal(3, ReadNumber(old, "PRAGMA user_version"));
+        Assert.Equal(1, ReadNumber(old, "SELECT COUNT(*) FROM focus_sessions"));
+    }
+
+    [Fact]
+    public void BackUp_ReplacesOlderBackup()
+    {
+        string backupPath = Path.Combine(_folder, "yedek.db");
+        Database database = new(_path);
+        database.Prepare();
+        database.BackUp(backupPath);
+        Execute(database, ValidSession);
+
+        database.BackUp(backupPath);
+
+        Assert.Equal(1, ReadNumber(new Database(backupPath), "SELECT COUNT(*) FROM focus_sessions"));
+        Assert.Equal(2, Directory.GetFiles(_folder).Length);
+    }
+
+    [Fact]
+    public void SessionsByStart_AreReadWithIndex()
+    {
+        Database database = new(_path);
+        database.Prepare();
+
+        // EXPLAIN QUERY PLAN sorguyu çalıştırmaz, SQLite'ın satırlara nasıl ulaşacağını anlatır.
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText =
+            "EXPLAIN QUERY PLAN SELECT * FROM focus_sessions WHERE started_at >= '2026' AND started_at < '2027'";
+        using SqliteDataReader reader = command.ExecuteReader();
+        reader.Read();
+
+        Assert.Contains("USING INDEX ix_focus_sessions_started_at", reader.GetString(3));
+    }
+
+    [Fact]
     public void Prepare_FailingMigration_LeavesNoTrace()
     {
         new Database(_path).Prepare();
@@ -120,6 +192,9 @@ public class DatabaseTests : IDisposable
         Assert.False(TableExists(database, "half_done"));
         Assert.Equal(1, ReadNumber(database, "SELECT COUNT(*) FROM focus_sessions"));
         Assert.Equal(LatestVersion, ReadNumber(database, "PRAGMA user_version"));
+
+        // Güncellemeden önce alınan yedek de sağlamdır.
+        Assert.Equal(1, ReadNumber(new Database(UpdateBackupPath(LatestVersion)), "SELECT COUNT(*) FROM focus_sessions"));
     }
 
     [Fact]
@@ -172,6 +247,9 @@ public class DatabaseTests : IDisposable
         Assert.NotEmpty(numbers);
         Assert.Equal(Enumerable.Range(1, numbers.Count()), numbers);
     }
+
+    private string UpdateBackupPath(int version) =>
+        Path.Combine(_folder, "yedekler", $"guncelleme-oncesi-{version}.db");
 
     private static bool TableExists(Database database, string name) =>
         ReadNumber(database, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{name}'") == 1;
