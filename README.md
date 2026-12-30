@@ -2,7 +2,14 @@
 
 Odak seanslarını XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
-Proje yolun başında, ilk hedef v0.1.0: çalışan bir odak sayacı. Sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+Proje yolun başında. v0.1.0 çalışan bir odak sayacı içeriyor, XP ve seri sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+
+## İndir ve çalıştır
+
+1. [Releases](https://github.com/MuhammetTahaKose/myStats/releases) sayfasından en yeni `.exe` dosyasını indir.
+2. Dosyayı aç. Kurulum yoktur, .NET kurman da gerekmez. 64 bit Windows 11 gerekir.
+
+Dosya dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yayıncı" uyarısı gösterebilir.
 
 ## Geliştirme ortamı
 
@@ -63,3 +70,19 @@ git clone https://github.com/MuhammetTahaKose/myStats.git
 ```
 
 İnen `myStats` klasörünü Visual Studio 2026 ile aç.
+
+### 5. Çalıştır, test et, yayın dosyasını üret
+
+```powershell
+dotnet run --project src/MyStats.App
+```
+
+```powershell
+dotnet test
+```
+
+```powershell
+dotnet publish src/MyStats.App -c Release -r win-x64 --self-contained true -o publish
+```
+
+Son komut `publish` klasörüne .NET'i de içeren tek bir `.exe` yazar.
