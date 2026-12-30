@@ -80,6 +80,44 @@ public class FocusSessionRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void SessionWithTask_KeepsItsTaskWhenActiveAndWhenFinished()
+    {
+        UserTask task = AddTask();
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, task.Id);
+        _repository.Add(session, Start);
+
+        AssertSame(session, _repository.GetActive());
+
+        session.End(At(12));
+        _repository.Update(session, At(12));
+
+        AssertSame(session, Assert.Single(_repository.GetFinished()));
+    }
+
+    [Fact]
+    public void SessionWithUnknownTask_IsRejected()
+    {
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, taskId: Guid.NewGuid());
+
+        Assert.Throws<SqliteException>(() => _repository.Add(session, Start));
+        Assert.Null(_repository.GetActive());
+    }
+
+    [Fact]
+    public void DeletedTask_KeepsItsSessions()
+    {
+        UserTask task = AddTask();
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, task.Id);
+        _repository.Add(session, Start);
+        session.End(At(12));
+        _repository.Update(session, At(12));
+
+        new TaskRepository(_database).Delete(task.Id, At(20));
+
+        AssertSame(session, Assert.Single(_repository.GetFinished()));
+    }
+
+    [Fact]
     public void GetActive_NoActiveSession_ReturnsNull()
     {
         Assert.Null(_repository.GetActive());
@@ -215,10 +253,19 @@ public class FocusSessionRepositoryTests : IDisposable
         Assert.Equal(expected.Id, actual.Id);
         Assert.Equal(expected.Duration, actual.Duration);
         Assert.Equal(expected.StartedAt, actual.StartedAt);
+        Assert.Equal(expected.TaskId, actual.TaskId);
         Assert.Equal(expected.TotalPaused, actual.TotalPaused);
         Assert.Equal(expected.PausedAt, actual.PausedAt);
         Assert.Equal(expected.EndedAt, actual.EndedAt);
         Assert.Equal(expected.GetRemaining(At(20)), actual.GetRemaining(At(20)));
+    }
+
+    private UserTask AddTask()
+    {
+        UserTask task = UserTask.Create("Veri yapıları ödevi", TaskSize.Medium);
+        new TaskRepository(_database).Add(task, Start);
+
+        return task;
     }
 
     private FocusSession AddSession(DateTimeOffset startedAt)

@@ -59,6 +59,9 @@ public class Database
             // Havuz (pool) kapatılan bağlantıyı yeniden kullanmak için açık tutar.
             // Tek kullanıcıda kazancı yok, üstelik dosyayı kilitli bırakır.
             Pooling = false,
+
+            // SQLite foreign key denetimini bağlantı başına açar. Kapalıyken olmayan bir görev yazılabilirdi.
+            ForeignKeys = true,
         };
 
         SqliteConnection connection = new(builder.ToString());
