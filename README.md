@@ -2,7 +2,7 @@
 
 Odak seanslarını XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
-Proje yolun başında. v0.1.0 çalışan bir odak sayacı içeriyor, XP ve seri sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+Proje yolun başında. v0.2.0 bir odak sayacı ve biten seansların geçmişini içeriyor, XP ve seri sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
 
 ## İndir ve çalıştır
 
@@ -10,6 +10,20 @@ Proje yolun başında. v0.1.0 çalışan bir odak sayacı içeriyor, XP ve seri 
 2. Dosyayı aç. Kurulum yoktur, .NET kurman da gerekmez. 64 bit Windows 11 gerekir.
 
 Dosya dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yayıncı" uyarısı gösterebilir.
+
+## Verilerin nerede duruyor
+
+Seansların yalnızca kendi bilgisayarında, şu dosyada durur:
+
+```
+%LOCALAPPDATA%\myStats\mystats.db
+```
+
+Klasörü açmak için `%LOCALAPPDATA%\myStats` yazısını Dosya Gezgini'nin adres çubuğuna yapıştır.
+
+- Veri `.exe` dosyasından ayrıdır. `.exe` dosyasını silmek, taşımak veya yeni sürümle değiştirmek seanslarını silmez.
+- Yedek almak için uygulamayı kapat ve `mystats.db` dosyasını başka bir yere kopyala.
+- Kod `dotnet run` ile çalıştırılınca veri ayrı bir klasöre, `%LOCALAPPDATA%\myStats-dev` içine yazılır. Denemeler böylece gerçek seanslara karışmaz.
 
 ## Geliştirme ortamı
 
@@ -85,4 +99,4 @@ dotnet test
 dotnet publish src/MyStats.App -c Release -r win-x64 --self-contained true -o publish
 ```
 
-Son komut `publish` klasörüne .NET'i de içeren tek bir `.exe` yazar.
+Son komut `publish` klasörüne .NET'i de içeren tek bir `.exe` yazar. Bu dosya `dotnet run` komutundan farklı olarak gerçek veri klasörünü, `myStats` klasörünü kullanır.
