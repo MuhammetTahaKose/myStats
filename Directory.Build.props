@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Bu dosyayı alt klasörlerdeki bütün projeler kendiliğinden okur. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- Hata ayıklama bilgisi (.pdb), derlenen bilgisayardaki klasör yolunu dosyaların içine yazar. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+</Project>
