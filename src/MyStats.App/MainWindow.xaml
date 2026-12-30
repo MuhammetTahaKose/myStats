@@ -66,19 +66,32 @@
                                 </Ellipse.RenderTransform>
                             </Ellipse>
 
-                            <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen kırmızı daire -->
+                            <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen renkli daire -->
                             <Ellipse Stroke="{StaticResource RingTrackBrush}" StrokeThickness="10" />
-                            <Ellipse x:Name="ProgressRing" StrokeDashCap="Round"
-                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="10"
+                            <Ellipse x:Name="ProgressRing" StrokeDashCap="Round" StrokeThickness="10"
                                      RenderTransformOrigin="0.5,0.5">
                                 <!-- Çizim sağdan (saat 3 yönü) başlar, -90 derece çevirince tepeden başlar. -->
                                 <Ellipse.RenderTransform>
                                     <RotateTransform Angle="-90" />
                                 </Ellipse.RenderTransform>
-                                <Ellipse.Effect>
-                                    <DropShadowEffect Color="{StaticResource AccentColor}" BlurRadius="28"
-                                                      ShadowDepth="0" Opacity="0.6" />
-                                </Ellipse.Effect>
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                        <Setter Property="Effect">
+                                            <Setter.Value>
+                                                <DropShadowEffect Color="{StaticResource AccentColor}" BlurRadius="28"
+                                                                  ShadowDepth="0" Opacity="0.6" />
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <!-- Kırmızı odaktır. Mola beyaz ve ışıksızdır. -->
+                                            <DataTrigger Binding="{Binding IsOnBreak}" Value="True">
+                                                <Setter Property="Stroke" Value="{StaticResource TextBrush}" />
+                                                <Setter Property="Effect" Value="{x:Null}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
                             </Ellipse>
 
                             <TextBlock x:Name="TimeText" Text="{Binding TimeText}" FontWeight="Light"
@@ -167,6 +180,9 @@
                                     <Button Content="Bitir"
                                             Style="{StaticResource SecondaryButton}" Command="{Binding EndCommand}"
                                             Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Molayı bitir" Width="130"
+                                            Style="{StaticResource SecondaryButton}" Command="{Binding EndBreakCommand}"
+                                            Visibility="{Binding IsOnBreak, Converter={StaticResource ShowIf}}" />
                                 </StackPanel>
 
                                 <!-- Yalnızca hazır ekranında görünür: sıradaki adımı, yanlış süre yazıldıysa hatayı söyler. -->
@@ -190,8 +206,12 @@
 
                             <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
                             <DockPanel Visibility="{Binding IsSummary, Converter={StaticResource ShowIf}}">
-                                <Button DockPanel.Dock="Bottom" Content="Yeni seans" HorizontalAlignment="Center"
-                                        Style="{StaticResource PrimaryButton}" Command="{Binding NewSessionCommand}" />
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Content="{Binding BreakText}" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding StartBreakCommand}" />
+                                    <Button Content="Yeni seans" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding NewSessionCommand}" />
+                                </StackPanel>
                                 <StackPanel>
                                     <TextBlock x:Name="GainedXpText" FontSize="40" FontWeight="SemiBold"
                                                LineHeight="46" LineStackingStrategy="BlockLineHeight"

@@ -223,8 +223,8 @@ public partial class MainWindow : Window
             Motion.Set(NewXpBar, RangeBase.ValueProperty, 0.0);
         }
 
-        // Seans çalışmıyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
-        _refreshTimer.IsEnabled = _timer.IsRunning;
+        // Seans veya mola sürmüyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
+        _refreshTimer.IsEnabled = _timer.IsRunning || _timer.IsOnBreak;
     }
 
     /// <summary>Özetin hareketlerini başlatır. Animasyonlar kapalıysa son durum doğrudan görünür.</summary>
