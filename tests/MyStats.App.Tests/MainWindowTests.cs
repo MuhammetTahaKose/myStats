@@ -49,6 +49,9 @@ public class MainWindowTests
         ShowEveryScreen(screens);
 
         Assert.Equal(4, screens.Items.Count);
+
+        // Küçük sayacın kaynak adları da burada denenmiş olur.
+        _ = new MiniTimerWindow(app.Timer, window);
     }
 
     private static void ShowEveryScreen(TabControl screens)

@@ -7,7 +7,18 @@ internal static partial class NativeMethods
 {
     public const int AnyProcess = -1;
 
+    // Pencerenin ek stilleri (extended window styles). Adları Windows belgelerinde GWL_EXSTYLE ve WS_EX_... diye geçer.
+    public const int ExtendedStyle = -20;
+    public const nint ToolWindow = 0x00000080;
+    public const nint NoActivate = 0x08000000;
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AllowSetForegroundWindow(int processId);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    public static partial nint GetWindowLongPtr(nint window, int index);
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    public static partial nint SetWindowLongPtr(nint window, int index, nint value);
 }
