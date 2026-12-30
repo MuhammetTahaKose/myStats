@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
     private readonly FocusSessionRepository _repository;
+    private readonly SessionFinisher _finisher;
 
     // Listeye eleman eklenince ekrana haber verir, satır kendiliğinden belirir. En yeni seans baştadır.
     private readonly ObservableCollection<HistoryItem> _history;
@@ -34,16 +35,19 @@ public partial class MainWindow : Window
     private FocusSession? _session;
 
     /// <param name="repository">Seansların kaydedileceği yer.</param>
+    /// <param name="finisher">Biten seansı XP'siyle birlikte kaydeden sınıf.</param>
     /// <param name="activeSession">Önceki açılıştan yarım kalan seans, yoksa null.</param>
     /// <param name="finishedSessions">Geçmişte gösterilecek seanslar, en yeniden eskiye.</param>
     public MainWindow(
         FocusSessionRepository repository,
+        SessionFinisher finisher,
         FocusSession? activeSession,
         IReadOnlyList<FocusSession> finishedSessions)
     {
         InitializeComponent();
 
         _repository = repository;
+        _finisher = finisher;
         _session = activeSession;
         _history = new ObservableCollection<HistoryItem>(
             finishedSessions.Select(session => new HistoryItem(session)));
@@ -84,13 +88,13 @@ public partial class MainWindow : Window
 
     private void PauseButton_Click(object sender, RoutedEventArgs e)
     {
-        ChangeSession((session, now) => session.Pause(now));
+        ChangeSession((session, now) => session.Pause(now), _repository.Update);
         Refresh();
     }
 
     private void ResumeButton_Click(object sender, RoutedEventArgs e)
     {
-        ChangeSession((session, now) => session.Resume(now));
+        ChangeSession((session, now) => session.Resume(now), _repository.Update);
         Refresh();
     }
 
@@ -111,8 +115,10 @@ public partial class MainWindow : Window
         Refresh();
     }
 
-    /// <summary>Seansı değiştirir ve son durumunu kaydeder. Kaydedilemezse false döner.</summary>
-    private bool ChangeSession(Action<FocusSession, DateTimeOffset> change)
+    /// <summary>Seansı değiştirir ve son durumunu verilen yolla kaydeder. Kaydedilemezse false döner.</summary>
+    private bool ChangeSession(
+        Action<FocusSession, DateTimeOffset> change,
+        Action<FocusSession, DateTimeOffset> save)
     {
         if (_session == null)
         {
@@ -123,15 +129,15 @@ public partial class MainWindow : Window
         DateTimeOffset now = DateTimeOffset.UtcNow;
         change(session, now);
 
-        return TrySave(() => _repository.Update(session, now));
+        return TrySave(() => save(session, now));
     }
 
     /// <summary>
-    /// Seansı bitirir, kaydeder ve geçmiş listesine ekler. Kaydedilemezse listeye eklemez, false döner.
+    /// Seansı bitirir, XP'siyle birlikte kaydeder ve geçmiş listesine ekler. Kaydedilemezse listeye eklemez, false döner.
     /// </summary>
     private bool EndSession()
     {
-        if (_session == null || !ChangeSession((session, now) => session.End(now)))
+        if (_session == null || !ChangeSession((session, now) => session.End(now), _finisher.Finish))
         {
             return false;
         }

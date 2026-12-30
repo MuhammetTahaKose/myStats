@@ -8,6 +8,9 @@ public static class XpRules
 {
     public const int FocusXpPerMinute = 3;
 
+    /// <summary>Günün serisini sürdürmenin XP'si. Bir günde kaç seans yapılırsa yapılsın bir kez verilir.</summary>
+    public const int StreakXp = 10;
+
     /// <summary>Bir seansın XP vermesi için gereken en kısa çalışma.</summary>
     public static readonly TimeSpan MinWorkedForXp = TimeSpan.FromMinutes(10);
 

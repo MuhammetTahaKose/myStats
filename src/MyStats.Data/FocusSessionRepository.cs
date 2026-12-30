@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.Data.Sqlite;
 using MyStats.Domain;
 
@@ -32,7 +31,7 @@ public class FocusSessionRepository(Database database)
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = sql;
         command.Parameters.AddWithValue("$plannedTicks", session.Duration.Ticks);
-        command.Parameters.AddWithValue("$startedAt", ToText(session.StartedAt));
+        command.Parameters.AddWithValue("$startedAt", SqlText.FromMoment(session.StartedAt));
         AddChangingValues(command, session, now);
         command.ExecuteNonQuery();
     }
@@ -40,6 +39,15 @@ public class FocusSessionRepository(Database database)
     /// <summary>Kayıtlı seansın son durumunu yazar. Süre ve başlangıç hiç değişmediği için yazılmaz.</summary>
     /// <exception cref="InvalidOperationException">Seans daha önce eklenmemiş.</exception>
     public void Update(FocusSession session, DateTimeOffset now)
+    {
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteTransaction transaction = connection.BeginTransaction();
+        Update(transaction, session, now);
+        transaction.Commit();
+    }
+
+    /// <summary>Update'in başka bir yazmayla aynı transaction içinde çalışan hali.</summary>
+    internal static void Update(SqliteTransaction transaction, FocusSession session, DateTimeOffset now)
     {
         const string sql =
             """
@@ -52,8 +60,8 @@ public class FocusSessionRepository(Database database)
             WHERE id = $id
             """;
 
-        using SqliteConnection connection = database.OpenConnection();
-        using SqliteCommand command = connection.CreateCommand();
+        using SqliteCommand command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = sql;
         AddChangingValues(command, session, now);
 
@@ -93,6 +101,29 @@ public class FocusSessionRepository(Database database)
         return ReadSessions(sql);
     }
 
+    /// <summary>Hiç XP satırı olmayan biten seanslar. Silinmiş olanlar gelmez.</summary>
+    internal static IReadOnlyList<FocusSession> GetFinishedWithoutXp(SqliteTransaction transaction)
+    {
+        const string sql =
+            $"""
+            SELECT {Columns}
+            FROM focus_sessions
+            WHERE ended_at IS NOT NULL AND deleted_at IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM xp_events
+                  WHERE source_type = $sourceType AND source_id = focus_sessions.id)
+            ORDER BY ended_at
+            """;
+
+        using SqliteCommand command = transaction.Connection!.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$sourceType", XpSource.FocusSessionType);
+
+        return ReadSessions(command);
+    }
+
     // Add ve Update'in ortak parametreleri.
     private static void AddChangingValues(SqliteCommand command, FocusSession session, DateTimeOffset now)
     {
@@ -101,10 +132,10 @@ public class FocusSessionRepository(Database database)
 
         command.Parameters.AddWithValue("$id", session.Id.ToString());
         command.Parameters.AddWithValue("$totalPausedTicks", session.TotalPaused.Ticks);
-        command.Parameters.AddWithValue("$pausedAt", ToTextOrNull(session.PausedAt));
-        command.Parameters.AddWithValue("$endedAt", ToTextOrNull(session.EndedAt));
-        command.Parameters.AddWithValue("$now", ToText(now));
-        command.Parameters.AddWithValue("$deletedAt", ToTextOrNull(isTooShort ? now : null));
+        command.Parameters.AddWithValue("$pausedAt", SqlText.FromMomentOrNull(session.PausedAt));
+        command.Parameters.AddWithValue("$endedAt", SqlText.FromMomentOrNull(session.EndedAt));
+        command.Parameters.AddWithValue("$now", SqlText.FromMoment(now));
+        command.Parameters.AddWithValue("$deletedAt", SqlText.FromMomentOrNull(isTooShort ? now : null));
     }
 
     private List<FocusSession> ReadSessions(string sql)
@@ -113,6 +144,11 @@ public class FocusSessionRepository(Database database)
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = sql;
 
+        return ReadSessions(command);
+    }
+
+    private static List<FocusSession> ReadSessions(SqliteCommand command)
+    {
         using SqliteDataReader reader = command.ExecuteReader();
         List<FocusSession> sessions = [];
 
@@ -128,20 +164,8 @@ public class FocusSessionRepository(Database database)
     private static FocusSession ReadSession(SqliteDataReader reader) => FocusSession.Restore(
         id: Guid.Parse(reader.GetString(0)),
         duration: TimeSpan.FromTicks(reader.GetInt64(1)),
-        startedAt: ToMoment(reader.GetString(2)),
+        startedAt: SqlText.ToMoment(reader.GetString(2)),
         totalPaused: TimeSpan.FromTicks(reader.GetInt64(3)),
-        pausedAt: reader.IsDBNull(4) ? null : ToMoment(reader.GetString(4)),
-        endedAt: reader.IsDBNull(5) ? null : ToMoment(reader.GetString(5)));
-
-    // "O" biçimi bir tick bile yuvarlamaz: 2026-01-01T14:00:00.0000000+00:00
-    // Hepsi UTC ve aynı uzunlukta olduğu için metin sırası zaman sırasıyla aynıdır, ORDER BY doğru çalışır.
-    private static string ToText(DateTimeOffset moment) =>
-        moment.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
-
-    // SQL'deki NULL'ın C# karşılığı null değil, DBNull.Value'dur.
-    private static object ToTextOrNull(DateTimeOffset? moment) =>
-        moment == null ? DBNull.Value : ToText(moment.Value);
-
-    private static DateTimeOffset ToMoment(string text) =>
-        DateTimeOffset.ParseExact(text, "O", CultureInfo.InvariantCulture);
+        pausedAt: reader.IsDBNull(4) ? null : SqlText.ToMoment(reader.GetString(4)),
+        endedAt: reader.IsDBNull(5) ? null : SqlText.ToMoment(reader.GetString(5)));
 }
