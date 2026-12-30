@@ -74,6 +74,29 @@ public class FocusSessionTests
     }
 
     [Theory]
+    [InlineData(0, 0.0)]
+    [InlineData(10, 0.4)]
+    [InlineData(25, 1.0)]
+    [InlineData(40, 1.0)]
+    public void Progress_GoesFromZeroToOne(int minutes, double expected)
+    {
+        FocusSession session = CreateSession();
+
+        // Ondalıklı sayılarda küçük yuvarlama farkı olur, 6 basamağa kadar karşılaştırılır.
+        Assert.Equal(expected, session.GetProgress(At(minutes)), precision: 6);
+    }
+
+    [Fact]
+    public void PausedSession_ProgressStaysTheSame()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+
+        Assert.Equal(0.4, session.GetProgress(At(60)), precision: 6);
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-5)]
     public void NonPositiveDuration_IsRejected(int minutes)

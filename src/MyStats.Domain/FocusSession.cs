@@ -60,5 +60,8 @@ public class FocusSession
         return remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero;
     }
 
+    /// <summary>Seansın ne kadarının geçtiği: başta 0, yarısında 0.5, bitince 1.</summary>
+    public double GetProgress(DateTimeOffset now) => 1 - GetRemaining(now) / _duration;
+
     public bool IsFinished(DateTimeOffset now) => GetRemaining(now) == TimeSpan.Zero;
 }
