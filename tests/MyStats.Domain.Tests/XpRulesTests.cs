@@ -17,6 +17,15 @@ public class XpRulesTests
         Assert.Equal(expectedXp, XpRules.GetFocusXp(TimeSpan.FromMinutes(minutes)));
     }
 
+    [Theory]
+    [InlineData(TaskSize.Small, 10)]
+    [InlineData(TaskSize.Medium, 25)]
+    [InlineData(TaskSize.Large, 60)]
+    public void Task_GivesXpOfItsSize(TaskSize size, int expectedXp)
+    {
+        Assert.Equal(expectedXp, XpRules.GetTaskXp(size));
+    }
+
     [Fact]
     public void JustUnderTenMinutes_GivesNoXp()
     {

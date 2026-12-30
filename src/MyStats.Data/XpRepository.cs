@@ -40,15 +40,7 @@ public class XpRepository(Database database)
         command.CommandText = sql;
         command.Parameters.AddWithValue("$sourceType", XpSource.FocusSessionType);
 
-        using SqliteDataReader reader = command.ExecuteReader();
-        List<DateOnly> days = [];
-
-        while (reader.Read())
-        {
-            days.Add(SqlText.ToDay(reader.GetString(0)));
-        }
-
-        return days;
+        return ReadDays(command);
     }
 
     public XpSnapshot GetSnapshot() => new(GetTotal(), GetWorkedDays());
@@ -98,6 +90,24 @@ public class XpRepository(Database database)
         return command.ExecuteScalar() is string day ? SqlText.ToDay(day) : null;
     }
 
+    /// <summary>Kaynağın net XP'sinin sıfırdan farklı olduğu günler.</summary>
+    internal static IReadOnlyList<DateOnly> GetDaysWithNet(SqliteTransaction transaction, XpSource source)
+    {
+        const string sql =
+            """
+            SELECT day
+            FROM xp_events
+            WHERE source_type = $sourceType AND source_id = $sourceId AND deleted_at IS NULL
+            GROUP BY day
+            HAVING SUM(amount) <> 0
+            """;
+
+        using SqliteCommand command = CreateCommand(transaction, sql);
+        AddSource(command, source);
+
+        return ReadDays(command);
+    }
+
     /// <summary>Bir günün bütün seanslarının net XP'si. Seri ödülü bu toplama girmez.</summary>
     internal static int GetFocusXpOfDay(SqliteTransaction transaction, DateOnly day)
     {
@@ -144,6 +154,19 @@ public class XpRepository(Database database)
     {
         command.Parameters.AddWithValue("$sourceType", source.Type);
         command.Parameters.AddWithValue("$sourceId", source.Id);
+    }
+
+    private static List<DateOnly> ReadDays(SqliteCommand command)
+    {
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<DateOnly> days = [];
+
+        while (reader.Read())
+        {
+            days.Add(SqlText.ToDay(reader.GetString(0)));
+        }
+
+        return days;
     }
 
     private static int ReadInt(SqliteCommand command) =>
