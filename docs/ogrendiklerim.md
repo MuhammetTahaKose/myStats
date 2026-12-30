@@ -220,3 +220,35 @@ kalan     = süre - çalışılan
 **Olay (event) ile katman ayırma:** Sayaç "süre doldu" der, bildirimi kimin göstereceğini bilmez. Gözlemci (observer) kalıbıdır. Bu yüzden bildirim anları Windows olmadan test edilir.
 
 **Uygulamanın yaşam döngüsü (lifecycle):** `OnStartup` açılış, `Closing` pencere kapanırken, `OnSessionEnding` Windows kapanırken, `OnExit` en son çalışır.
+
+## v1.0.0: Kararlı
+
+### Ayarlar
+
+**Anahtar-değer tablosu ve upsert:** Her ayar bir satırdır, yeni ayar eklemek tabloyu değiştirmez. `INSERT ... ON CONFLICT DO UPDATE`, satır yoksa ekler, varsa günceller. Bedeli: veritabanı değerin türünü denetleyemez, denetimi kod yapar.
+
+**Tek doğruluk kaynağı (single source of truth):** Ayar yalnızca `SettingsStore` içinde durur, ekranlar onu dinler. "Windows ile başla" seçeneği ise veritabanında hiç durmaz, çünkü doğrusunu Windows'un kendi listesi bilir. Veritabanındaki normalizasyonla aynı fikir: bir bilgi bir yerde.
+
+**Kayıt defteri (registry):** Windows'un ayarları tuttuğu ağaç. `HKEY_CURRENT_USER` yalnızca o kullanıcınındır, bu yüzden yönetici izni istemez.
+
+### Yedek
+
+**Atomik değişim (atomic swap):** Yedek önce yandaki bir kopyada denetlenir ve güncellenir. Asıl dosya ancak en sonda, tek bir ad değiştirme işlemiyle yenisi olur. Öncesinde ne ters giderse gitsin eski kayıtlar durur. Transaction'ın dosyalardaki karşılığıdır.
+
+**Dışarıdan gelen veriye güvenmemek (validation):** Seçilen dosya bozuk, başka bir programın veya daha yeni bir sürümün olabilir. `PRAGMA integrity_check` dosyanın sağlamlığına, `user_version` sürümüne bakar. Sonra uygulamanın okuyacağı her şey bir kez okunur.
+
+**Hata yolunu test etmek:** Testlerin çoğu başarıyı değil yarıda kalmayı dener: yedek yazılamıyor, güncelleme hata veriyor, dosya kilitli. Veri kaybı bu yollarda olur.
+
+### Erişilebilirlik
+
+**Kontrast oranı:** Yazı ile zeminin parlaklık oranı, WCAG ölçütüne göre en az 4,5 olmalıdır. `ContrastTests` bunu hesaplar, renk değişirse uyarır.
+
+**Klavye:** `Focusable` öğenin odak alabileceğini, `IsTabStop` Tab tuşunun orada duracağını, `TabIndex` sırayı söyler.
+
+### Yayın
+
+**Paketleme (packaging) ve kullanıcıya özel kurulum (per-user install):** Program `Program Files` yerine kullanıcının klasörüne yazılır, yönetici izni gerekmez. Kurulumu Inno Setup üretir, tarifi `installer/myStats.iss` dosyasındadır.
+
+**Karma (hash) denetimi:** Betik, indirdiği aracın SHA-256 değerini beklenenle karşılaştırır. Bir bit bile farklıysa çalıştırmaz.
+
+**Anlamsal sürümleme (semantic versioning):** `BÜYÜK.KÜÇÜK.YAMA`. 1.0.0 "hiç hata yok" değil, "bundan sonra uyumu bozan değişiklik BÜYÜK sayıyı artırır" sözüdür. Bu uygulamada söz, eski kayıtların her yeni sürümde açılmasıdır.
