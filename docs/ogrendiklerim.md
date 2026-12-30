@@ -44,3 +44,47 @@ kalan     = süre - çalışılan
 **Release derlemesi:** Debug derlemesi hata ayıklamak içindir, Release derlemesi kullanmak için iyileştirilir.
 
 **Self-contained yayın:** .NET, `.exe` dosyasının içine konur. Dosya büyür, ama kullanıcının ayrıca .NET kurması gerekmez.
+
+## v0.2.0: Kayıt
+
+### Seansın kuralları
+
+**Durum (state):** Bir nesnenin o anki değerlerinin tümü. Seans çalışıyor, duraklatılmış veya bitmiş olabilir. `FocusSession`, aynı anda hem duraklatılmış hem bitmiş olmasına izin vermez. Hep doğru kalan böyle kurallara **invariant** denir.
+
+**Factory method:** Nesneyi constructor yerine adı olan bir metotla kurmak. `new FocusSession(...)` yeni seans başlatır, `FocusSession.Restore(...)` kayıtlı seansı geri kurar. Restore anlamsız değer gelirse nesneyi oluşturmaz.
+
+### Veritabanı
+
+**Şema (schema):** Tabloların ve sütunların tanımı. `focus_sessions` tablosunda her satır bir seanstır. `CHECK` gibi kısıtlar (constraint) hatalı satırı veritabanının kendisinin reddetmesini sağlar.
+
+**UUID:** Rastgele üretilen, pratikte çakışmayan kimlik. 1, 2, 3 diye artan numara iki cihazda aynı değeri üretebilir. UUID ileride Windows ve Android kayıtlarını birleştirmeyi kolaylaştırır.
+
+**Migration:** Veritabanının yapısını değiştiren numaralı SQL dosyası. Kullanıcının bilgisayarında eski yapıda bir dosya olabilir. Uygulama açılışta yalnızca eksik numaraları çalıştırır, var olan veri kalır. İlk dosya `001_create_focus_sessions.sql`.
+
+**Transaction:** Birden çok değişikliği tek parça yapar: ya hepsi yazılır ya hiçbiri. Tablo oluşup numarası yazılmadan elektrik kesilirse ikisi de geri alınır (rollback).
+
+**Parametreli SQL:** Değerler SQL metnine eklenmez, `$id` gibi parametrelerle ayrı gönderilir. Böylece bir değerin içindeki yazı komut gibi çalışamaz. Bu açığın adı SQL injection.
+
+**Soft delete:** Satırı silmek yerine `deleted_at` sütununu doldurmak. 1 dakikadan kısa seanslar böyle işaretlenir ve geçmişte görünmez.
+
+### Kodun düzeni
+
+**Katmanlı mimari (layered architecture):** Her projenin tek bir işi vardır. `MyStats.Domain` kuralları, `MyStats.Data` SQL'i, `MyStats.App` ekranı bilir. Domain diğer ikisini tanımaz.
+
+**Repository:** Bir tablonun SQL'ini tek sınıfta toplar. Ekran `repository.Add(session, now)` der, tablonun sütunlarını bilmez.
+
+**Dependency injection:** Nesne ihtiyacı olanı kendisi oluşturmaz, dışarıdan alır. `MainWindow`, repository'yi constructor parametresi olarak alır ve veritabanının yerini bilmez.
+
+**Entegrasyon testi (integration test):** Birim testi tek sınıfı dener, entegrasyon testi parçaları birlikte dener. `MyStats.Data.Tests` gerçek bir SQLite dosyasına yazar ve geri okur.
+
+### Uygulama ve ekran
+
+**Yaşam döngüsü (application lifecycle):** Uygulamanın açılma, çalışma ve kapanma aşamaları. Zorla kapatılan uygulamada kapanış kodu çalışmaz. Bu yüzden seans kapanışta değil, her düğmeye basıldığında kaydedilir.
+
+**Veri bağlama (data binding):** Ekran, göstereceği değeri nesneden kendisi okur: `{Binding WorkedText}`. Liste bir `ObservableCollection` olduğu için yeni seans eklenince ekrana haber verir ve satır kendiliğinden belirir.
+
+### Yayın
+
+**Yerel kütüphane (native library):** SQLite C ile yazılmıştır, işlemcinin doğrudan çalıştırdığı bir `.dll` dosyasıdır (`e_sqlite3.dll`). Windows onu diskten yükler. Tek dosyalık `.exe` onu içinde taşır ve açılırken geçici klasöre çıkarır. `MyStats.App.csproj` içindeki `IncludeNativeLibrariesForSelfExtract` ayarı bunu sağlar.
+
+**Uygulama ile veriyi ayırma:** Veri `.exe` dosyasının yanında değil, `%LOCALAPPDATA%\myStats` klasöründedir. Yeni sürüm başka bir klasöre indirilse de aynı kayıtları açar.
