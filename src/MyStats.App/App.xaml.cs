@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using MyStats.Data;
@@ -16,6 +17,11 @@ public partial class App : Application
 #endif
 
     private SingleInstance? _instance;
+    private TrayIcon? _trayIcon;
+
+    // Çıkarken veya Windows kapanırken pencere tepsiye saklanmaz.
+    private bool _isExiting;
+    private bool _isTrayExplained;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -66,13 +72,63 @@ public partial class App : Application
 
         // Pencere, ihtiyacı olan nesneyi kendisi oluşturmaz, buradan alır (dependency injection).
         MainWindow window = new(viewModel);
+
+        // Pencere saklanınca uygulama çalışır, kapanınca biter.
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        _trayIcon = new TrayIcon(
+            viewModel.Timer, open: window.BringToFront, toggle: () => ToggleSession(viewModel.Timer, window), exit: Quit);
+        window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
         window.Show();
 
         _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(window.BringToFront));
     }
 
+    // Seans sürerken pencereyi kapatmak seansı bitirmez, uygulama tepside kalır.
+    private void KeepInTray(TimerViewModel timer, MainWindow window, CancelEventArgs e)
+    {
+        if (_isExiting || !timer.IsActive)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        window.Hide();
+
+        // Her kapatışta değil, uygulama her açıldığında bir kez anlatılır.
+        if (!_isTrayExplained)
+        {
+            _isTrayExplained = true;
+            _trayIcon!.ShowMessage("myStats arka planda çalışıyor", "Açmak veya kapatmak için saatin yanındaki simgeyi kullan.");
+        }
+    }
+
+    private static void ToggleSession(TimerViewModel timer, MainWindow window)
+    {
+        timer.ToggleCommand.Execute(null);
+
+        // Süre yanlış yazılmışsa seans başlamaz, neden başlamadığı pencerede yazar.
+        if (timer.ErrorText != "")
+        {
+            window.BringToFront();
+        }
+    }
+
+    private void Quit()
+    {
+        _isExiting = true;
+        Shutdown();
+    }
+
+    /// <summary>Oturum kapanıyor veya bilgisayar yeniden başlıyor.</summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _isExiting = true;
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        _trayIcon?.Dispose();
         _instance?.Dispose();
         base.OnExit(e);
     }

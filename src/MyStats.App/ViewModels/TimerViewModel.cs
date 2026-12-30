@@ -58,6 +58,7 @@ public class TimerViewModel : ObservableObject
         StartBreakCommand = new RelayCommand(StartBreak);
         EndBreakCommand = new RelayCommand(EndBreak);
         ToggleTaskCommand = new RelayCommand(ToggleTask);
+        ToggleCommand = new RelayCommand(Toggle);
 
         // Önceki açılıştan yarım kalan seans, yoksa null.
         _session = repository.GetActive();
@@ -89,6 +90,9 @@ public class TimerViewModel : ObservableObject
     /// <summary>Özetteki görevi tamamlar, tamamlanmışsa geri alır.</summary>
     public ICommand ToggleTaskCommand { get; }
 
+    /// <summary>Pencere görünmeden tek komutla: başlat, duraklat veya sürdür. Adı ToggleText'tedir.</summary>
+    public ICommand ToggleCommand { get; }
+
     public TimerState State
     {
         get;
@@ -102,6 +106,8 @@ public class TimerViewModel : ObservableObject
                 Notify(nameof(IsSummary));
                 Notify(nameof(IsOnBreak));
                 Notify(nameof(HasSession));
+                Notify(nameof(IsActive));
+                Notify(nameof(ToggleText));
             }
         }
     }
@@ -118,6 +124,20 @@ public class TimerViewModel : ObservableObject
 
     /// <summary>Bitirilebilecek bir seans var mı?</summary>
     public bool HasSession => State is TimerState.Running or TimerState.Paused or TimerState.SaveFailed;
+
+    /// <summary>Seans veya mola var mı? Varsa pencere kapatılınca uygulama tepside çalışmaya devam eder.</summary>
+    public bool IsActive => HasSession || IsOnBreak;
+
+    public string ToggleText => State switch
+    {
+        TimerState.Running => "Duraklat",
+        TimerState.Paused => "Sürdür",
+        TimerState.SaveFailed => "Bitir",
+        _ => "Başlat",
+    };
+
+    /// <summary>Tepsi simgesinin üstüne gelince çıkan yazı, örneğin "24:10, Odak".</summary>
+    public string TrayText { get; private set => Set(ref field, value); } = "";
 
     /// <summary>Halkanın ortasındaki büyük yazı: kalan süre, özette çalışılan süre.</summary>
     public string TimeText { get; private set => Set(ref field, value); } = "";
@@ -316,6 +336,28 @@ public class TimerViewModel : ObservableObject
         }
     }
 
+    private void Toggle()
+    {
+        switch (State)
+        {
+            case TimerState.Running:
+                Pause();
+                break;
+            case TimerState.Paused:
+                Resume();
+                break;
+            case TimerState.SaveFailed:
+                End();
+                break;
+            default:
+                // Özet açıksa kapanır, mola sürüyorsa biter.
+                _break = null;
+                StartOver();
+                Start();
+                break;
+        }
+    }
+
     private void Pause()
     {
         ChangeSession((session, now) => session.Pause(now), _repository.Update);
@@ -457,6 +499,8 @@ public class TimerViewModel : ObservableObject
             TimeText = TryReadMinutes(out int minutes) ? FormatTime(TimeSpan.FromMinutes(minutes)) : "--:--";
             RingProgress = 0;
         }
+
+        TrayText = IsReady ? "myStats" : $"{TimeText}, {StatusText}";
     }
 
     private TimerState GetState(DateTimeOffset now)
