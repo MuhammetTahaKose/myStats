@@ -9,6 +9,9 @@
         SizeChanged="Window_SizeChanged">
 
     <Window.Resources>
+        <!-- true: görünür, false: gizli ve yer kaplamaz. -->
+        <BooleanToVisibilityConverter x:Key="ShowIf" />
+
         <!-- Seviye atlanınca halkadan dışarı yayılan tek dalga. Storyboard, birden çok hareketi birlikte başlatır. -->
         <Storyboard x:Key="LevelUpWave">
             <DoubleAnimation Storyboard.TargetName="WaveRing" Storyboard.TargetProperty="Opacity"
@@ -25,8 +28,8 @@
 
         <TabItem x:Name="TimerScreen" Header="Sayaç" Tag="{StaticResource TimerIcon}"
                  Style="{StaticResource ScreenTab}">
-            <!-- Binding'ler PlayerStatus nesnesinden okur, onu MainWindow.xaml.cs verir (DataContext). -->
-            <Grid x:Name="TimerBoard">
+            <!-- Buradaki Binding'ler TimerViewModel nesnesinden okur. -->
+            <Grid x:Name="TimerBoard" DataContext="{Binding Timer}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -38,6 +41,15 @@
 
                         <!-- Halkanın ölçüsünü ve sürenin yazı boyutunu ApplyLayout pencere genişliğine göre verir. -->
                         <Grid x:Name="RingArea" HorizontalAlignment="Center">
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
 
                             <!-- Eksi kenar boşluğu parıltıyı halkanın dışına taşırır, sütunun ölçüsü değişmez. -->
                             <Ellipse x:Name="Glow" Margin="-270" Opacity="0.5" IsHitTestVisible="False"
@@ -66,9 +78,9 @@
                                 </Ellipse.Effect>
                             </Ellipse>
 
-                            <TextBlock x:Name="TimeText" FontWeight="Light"
+                            <TextBlock x:Name="TimeText" Text="{Binding TimeText}" FontWeight="Light"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <TextBlock x:Name="StatusText" Margin="0,104,0,0"
+                            <TextBlock Text="{Binding StatusText}" Margin="0,104,0,0"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Foreground="{StaticResource MutedTextBrush}" />
                         </Grid>
@@ -76,51 +88,87 @@
                         <!-- Yüksekliği sabittir: içindekiler değişince halka yerinden oynamaz. -->
                         <Grid Height="176" Margin="0,20,0,0">
                             <StackPanel x:Name="SessionPanel">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSummary}" Value="True">
+                                                <Setter Property="Visibility" Value="Hidden" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
                                 <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
-                                <StackPanel x:Name="DurationPanel" Margin="0,0,0,8">
+                                <StackPanel Margin="0,0,0,8">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Hidden" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsReady}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                         <TextBlock Text="Süre (dakika)" VerticalAlignment="Center" Margin="0,0,12,0"
                                                    Foreground="{StaticResource MutedTextBrush}" />
-                                        <TextBox x:Name="MinutesBox" Style="{StaticResource NumberBox}" MaxLength="3"
-                                                 AutomationProperties.Name="Süre (dakika)"
-                                                 TextChanged="MinutesBox_TextChanged" />
+                                        <!-- PropertyChanged: her tuşta yazılır. Belirtilmezse kutudan çıkılınca yazılırdı. -->
+                                        <TextBox Text="{Binding MinutesText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource NumberBox}" MaxLength="3"
+                                                 AutomationProperties.Name="Süre (dakika)" />
                                     </StackPanel>
-                                    <TextBlock x:Name="ErrorText" Height="20" Margin="0,8,0,0" FontSize="13"
+                                    <TextBlock Text="{Binding ErrorText}" Height="20" Margin="0,8,0,0" FontSize="13"
                                                HorizontalAlignment="Center"
                                                Foreground="{StaticResource ErrorTextBrush}" />
                                 </StackPanel>
 
-                                <!-- Hangi düğmelerin görüneceğine MainWindow.xaml.cs karar verir. -->
+                                <!-- Hangi düğmelerin görüneceğini TimerViewModel'in durumu belirler. -->
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Button x:Name="StartButton" Content="Başlat" IsDefault="True" Width="180"
-                                            Style="{StaticResource PrimaryButton}" Click="StartButton_Click" />
-                                    <Button x:Name="PauseButton" Content="Duraklat"
-                                            Style="{StaticResource PrimaryButton}" Click="PauseButton_Click" />
-                                    <Button x:Name="ResumeButton" Content="Sürdür"
-                                            Style="{StaticResource PrimaryButton}" Click="ResumeButton_Click" />
-                                    <Button x:Name="EndButton" Content="Bitir"
-                                            Style="{StaticResource SecondaryButton}" Click="EndButton_Click" />
+                                    <Button Content="Başlat" IsDefault="True" Width="180"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
+                                            Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Duraklat"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding PauseCommand}"
+                                            Visibility="{Binding IsRunning, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Sürdür"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding ResumeCommand}"
+                                            Visibility="{Binding IsPaused, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Bitir"
+                                            Style="{StaticResource SecondaryButton}" Command="{Binding EndCommand}"
+                                            Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
                                 </StackPanel>
 
                                 <!-- Yalnızca hazır ekranında görünür: sıradaki adımı tek cümleyle söyler. -->
-                                <TextBlock x:Name="NextStepText" Text="{Binding NextStepText}"
+                                <TextBlock x:Name="NextStepText" Text="{Binding Status.NextStepText}"
+                                           Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}"
                                            Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap"
                                            Foreground="{StaticResource MutedTextBrush}" />
                             </StackPanel>
 
                             <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
-                            <DockPanel x:Name="SummaryPanel">
+                            <DockPanel Visibility="{Binding IsSummary, Converter={StaticResource ShowIf}}">
                                 <Button DockPanel.Dock="Bottom" Content="Yeni seans" HorizontalAlignment="Center"
-                                        Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
+                                        Style="{StaticResource PrimaryButton}" Command="{Binding NewSessionCommand}" />
                                 <StackPanel>
                                     <TextBlock x:Name="GainedXpText" FontSize="40" FontWeight="SemiBold"
                                                LineHeight="46" LineStackingStrategy="BlockLineHeight"
                                                HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding RewardText}" FontSize="13" HorizontalAlignment="Center"
+                                    <TextBlock Text="{Binding Status.RewardText}" FontSize="13" HorizontalAlignment="Center"
                                                Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock x:Name="LevelUpLine" Text="{Binding LevelUpText}" FontWeight="SemiBold"
-                                               Margin="0,8,0,0" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding NextStepText}" FontSize="13" Margin="0,4,0,0"
+                                    <TextBlock Text="{Binding Status.LevelUpText}" FontWeight="SemiBold"
+                                               Margin="0,8,0,0" HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status.LevelUpText}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Status.NextStepText}" FontSize="13" Margin="0,4,0,0"
                                                HorizontalAlignment="Center"
                                                Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
@@ -144,8 +192,8 @@
                     </Grid.RowDefinitions>
 
                     <DockPanel x:Name="LevelLine">
-                        <TextBlock Text="{Binding LevelText}" FontSize="17" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding XpText}" FontSize="13" Margin="10,0,0,1"
+                        <TextBlock Text="{Binding Status.LevelText}" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Status.XpText}" FontSize="13" Margin="10,0,0,1"
                                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                    Foreground="{StaticResource MutedTextBrush}" />
                     </DockPanel>
@@ -157,16 +205,16 @@
                     <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
                                  Style="{StaticResource ThinProgressBar}" Background="Transparent"
                                  AutomationProperties.Name="Seviye ilerlemesi"
-                                 Value="{Binding LevelRatio, Mode=OneWay}" />
+                                 Value="{Binding Status.LevelRatio, Mode=OneWay}" />
 
                     <DockPanel x:Name="StreakLine">
                         <TextBlock Text="Seri" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,8,1"
                                    Foreground="{StaticResource MutedTextBrush}" />
-                        <TextBlock Text="{Binding StreakText}"
+                        <TextBlock Text="{Binding Status.StreakText}"
                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                     </DockPanel>
 
-                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding StreakNote}" FontSize="13" MinHeight="18"
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Status.StreakNote}" FontSize="13" MinHeight="18"
                                Margin="0,4,0,0" TextAlignment="Right" TextWrapping="Wrap"
                                Foreground="{StaticResource MutedTextBrush}" />
                 </Grid>
@@ -180,8 +228,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Geçmiş" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16" />
 
                 <Grid>
-                    <!-- Satırların kaynağını (ItemsSource) MainWindow.xaml.cs verir. -->
-                    <ListBox x:Name="HistoryList" Style="{StaticResource HistoryListBox}"
+                    <ListBox x:Name="HistoryList" ItemsSource="{Binding History}" Style="{StaticResource HistoryListBox}"
                              AutomationProperties.Name="Geçmiş listesi">
                         <ListBox.ItemTemplate>
                             <!-- Bir satırın kalıbı. Her HistoryItem için bir kez kullanılır, Binding o nesneden okur. -->
