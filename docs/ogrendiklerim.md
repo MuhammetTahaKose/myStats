@@ -170,3 +170,29 @@ kalan     = süre - çalışılan
 **Hata mesajını okuma:** `XamlParseException` yalnızca nerede olduğunu söyler. Asıl neden `Inner Exception` satırındadır: "'ThinScrollBar' adlı kaynak bulunamıyor".
 
 **Sınır değer testi (boundary testing):** Mola uzunluğu 49,99, 50, 89,99 ve 90 dakika için ayrı ayrı denenir. Hatalar en çok eşiğin tam üstünde ve hemen altında çıkar.
+
+## v0.5.0: İstatistik
+
+### Hesap
+
+**Gruplama:** SQL'deki `GROUP BY` ile C#'taki LINQ `GroupBy` aynı işi yapar: aynı anahtarı taşıyan satırları bir araya getirir. Günlere bölme burada C#'ta yapıldı, çünkü SQLite saat dilimlerini tanımaz.
+
+**Yaz saati geçişi (daylight saving time):** Yerel saat ileri alınınca bir saat atlar ama geçen süre atlamaz. Bu yüzden süre UTC anlardan hesaplanır, yerel saat yalnızca "hangi saate yazılacak" sorusu için sorulur.
+
+**Bölüştürme:** 09:50 ile 10:15 arasındaki seans saat 9'a 10, saat 10'a 15 dakika yazar. Tamamı başladığı saate yazılsaydı uzun seanslar sonucu bozardı.
+
+**Kademelere ayırma (binning):** Isı haritası süreyi beş renge indirir. Eşikler sabittir, böylece aynı renk her hafta aynı anlama gelir.
+
+### Veritabanı
+
+**Index:** Kitabın arkasındaki dizin gibidir. `started_at` sıralı tutulduğu için SQLite bütün tabloyu okumaz, aralığın başını bulup oradan ilerler. Veri yapılarındaki B-tree budur. `EXPLAIN QUERY PLAN` sorgunun index kullanıp kullanmadığını söyler.
+
+**Güncellemeden önce yedek:** Migration dosyayı değiştirir. Kopya önce geçici bir adla yazılır, tamamlanınca adı değiştirilir (atomic rename). Yarım kalan kopya bu sayede hiçbir zaman gerçek yedek gibi görünmez.
+
+### Ekran
+
+**Ölçekleme (scaling):** En uzun çubuk 1 sayılır, diğerleri ona bölünür. Sonuç, çubuğun ekrandaki uzunluğuyla çarpılır. `ScaleConverter` bunu yapar.
+
+**`ItemsControl` ve kalıp (template):** Liste verilir, her öğe için aynı kalıp çizilir. Çubuk grafik de ısı haritası da böyle çizildi, grafik paketi kullanılmadı.
+
+**`UniformGrid` ve sıra numarası:** Izgara satır satır dolar. Haftaların sütun olması için gün sırası `gün x 26 + hafta` olarak dizilir. İki boyutlu dizinin tek boyutlu belleğe serilmesiyle aynı hesaptır.

@@ -2,6 +2,35 @@
 
 Sürüm numaraları [Semantic Versioning](https://semver.org/lang/tr/) kuralına uyar: `BÜYÜK.KÜÇÜK.YAMA`.
 
+## [0.5.0] - 2026-12-31
+
+Çalışmanın dökümü geldi: haftalık süre, ortalama seans, en verimli saat ve ısı haritası.
+
+### Eklendi
+
+- İstatistik ekranı: bu haftanın süresi, son 4 haftanın ortalama seansı ve en verimli saati
+- Haftanın günlerine ve günün saatlerine göre iki çubuk grafik
+- Son 26 haftanın ısı haritası: her kare bir gün, çalışma arttıkça kare açılır
+- Veritabanı güncellenmeden önce `%LOCALAPPDATA%\myStats\yedekler` klasörüne kendiliğinden yedek alınır
+
+### Nasıl hesaplanır
+
+- Hafta pazartesi başlar. Seans, gece yarısını geçse bile başladığı güne yazılır.
+- En verimli saat, son 4 haftada en çok dakika çalışılan saattir. Saati aşan seans, dokunduğu saatlere paylaştırılır.
+- Duraklamaların ne zaman olduğu kaydedilmediği için uzun duraklamalı seanslarda saat grafiği yaklaşıktır.
+
+### Önceki sürümden geçiş
+
+- Bütün kayıtlar yerinde kalır. Dosya güncellendikten sonra v0.4.0 ile açılamaz, güncellemeden önceki hali `yedekler` klasöründedir.
+
+### Bilinen sınırlar
+
+- Geçmişteki seanslar silinemez ve düzeltilemez, görevleri sonradan değiştirilemez.
+- Seçilen süre ve görev, uygulama kapanınca hatırlanmaz.
+- Uygulamanın içinden istendiğinde yedek alınamaz ve yedek geri yüklenemez.
+- Uygulamanın aynı anda iki kez açılması engellenmez.
+- Seans veya mola bitince ses veya bildirim gelmez.
+
 ## [0.4.0] - 2026-12-31
 
 Seanslar artık bir göreve bağlanabiliyor. Hazır süreler ve mola geldi.
