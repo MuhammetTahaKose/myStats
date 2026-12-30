@@ -88,3 +88,43 @@ kalan     = süre - çalışılan
 **Yerel kütüphane (native library):** SQLite C ile yazılmıştır, işlemcinin doğrudan çalıştırdığı bir `.dll` dosyasıdır (`e_sqlite3.dll`). Windows onu diskten yükler. Tek dosyalık `.exe` onu içinde taşır ve açılırken geçici klasöre çıkarır. `MyStats.App.csproj` içindeki `IncludeNativeLibrariesForSelfExtract` ayarı bunu sağlar.
 
 **Uygulama ile veriyi ayırma:** Veri `.exe` dosyasının yanında değil, `%LOCALAPPDATA%\myStats` klasöründedir. Yeni sürüm başka bir klasöre indirilse de aynı kayıtları açar.
+
+## v0.3.0: XP
+
+### Kurallar
+
+**Saf fonksiyon (pure function):** Aynı girdiye hep aynı sonucu verir, saat okumaz, veritabanına yazmaz. `XpRules.GetFocusXp` 25 dakika için her zaman 75 döner. Bu yüzden test etmek için hiçbir hazırlık gerekmez.
+
+**Test yazarak ilerleme (test-driven development, TDD):** Önce başarısız olan test, sonra onu geçiren kod yazılır. XP, seviye ve seri kuralları böyle yazıldı. Sınır değerleri ayrı denenir: 49 XP 1. seviye, 50 XP 2. seviye.
+
+**Bilerek bozma (mutation testing):** Testlerin gerçekten bir şey denediğini gösterir. Koda bilerek hata konur, testler yine geçiyorsa eksik test vardır. Seri kuralında böyle bir eksik bulundu.
+
+**An ile gün farkı:** Aynı an İstanbul'da 6 Ocak, New York'ta 5 Ocak olabilir. An (`DateTimeOffset`) UTC saklanır, gün (`DateOnly`) saat dilimiyle hesaplanır. `LocalDay` sınıfı bu işi yapar.
+
+**Tek geçişli algoritma, O(n):** `Streak.FromWorkedDays` sıralı günlere bir kez bakar ve akılda yalnızca üç değer tutar. Dinlenme günü kuralı yüzünden bugünden geriye değil, baştan sona sayılır.
+
+### Kayıt
+
+**Yalnızca eklenen kayıt (append-only ledger):** `xp_events` tablosu bankadaki hesap hareketleri gibidir. Toplam bir yerde saklanmaz, `SUM` ile hesaplanır. Yanlış satır silinmez, eksi değerli satır eklenir.
+
+**Tekrarlanabilir işlem (idempotency):** Aynı işlemi iki kez yapmak sonucu değiştirmez. `XpRepository.SetNet` "75 ekle" demez, "bu seansın net XP'si 75 olsun" der ve yalnızca eksik farkı yazar.
+
+**İki tabloyu kapsayan transaction:** Seansın bitişi ve XP'si birlikte yazılır. Biri yazılamazsa diğeri de geri alınır, `SessionFinisher` bunu sağlar.
+
+**`GROUP BY` ve `HAVING`:** Satırları gruplayıp toplar. `WHERE` satırları, `HAVING` toplandıktan sonra grupları eler. Çalışılan günler böyle bulunur.
+
+### Ekran
+
+**Duyarlı düzen (responsive layout):** Aynı içerik pencere boyutuna göre yerleşir. `MainWindow.ApplyLayout`, 840 birimin altında seviyeyi köşeden halkanın üstüne taşır.
+
+**View model:** Ekranda görünecek değerleri hazır yazılar olarak tek nesnede toplar. XAML hesap yapmaz, `PlayerStatus` nesnesini okur.
+
+**Değişmezlik (immutability):** `SessionSummary` bir `record`'dur, oluştuktan sonra değişmez. Ekran aynı sonucu güvenle yeniden çizer.
+
+**Ekran durumu (UI state):** Ekran aynı anda tek durumdadır: hazır, çalışıyor, duraklatıldı veya özet. Sonlu durum makinesi (finite state machine) gibi düşünülebilir.
+
+**Animasyon:** WPF bir özelliğin ara değerlerini kendisi hesaplar. Tek özellik için `BeginAnimation`, birlikte başlayan birkaç hareket için `Storyboard` kullanılır. Yalnızca dependency property türündeki özellikler canlandırılabilir.
+
+### Yayın
+
+**Geriye dönük uyumluluk (backward compatibility):** Yeni sürüm eski veriyi açabilmelidir. İkinci migration yalnızca yeni tablo ekler, eski seanslara dokunmaz. Eski sürüm yeni dosyayı açmayı reddeder, böylece bilmediği yapıyı bozmaz.
