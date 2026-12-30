@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.IO;
+using System.Security;
 using MyStats.Domain;
 
 namespace MyStats.App;
@@ -8,11 +10,15 @@ public class SettingsViewModel : ObservableObject
 {
     private readonly SettingsStore _store;
     private readonly SaveGuard _guard;
+    private readonly IDialogs _dialogs;
+    private readonly IAutoStart _autoStart;
 
-    public SettingsViewModel(SettingsStore store, SaveGuard guard)
+    public SettingsViewModel(SettingsStore store, SaveGuard guard, IDialogs dialogs, IAutoStart autoStart)
     {
         _store = store;
         _guard = guard;
+        _dialogs = dialogs;
+        _autoStart = autoStart;
         GoalText = SavedGoalText;
     }
 
@@ -62,6 +68,28 @@ public class SettingsViewModel : ObservableObject
         set => Change(_store.Current with { UseShortcut = value }, nameof(UseShortcut));
     }
 
+    /// <summary>
+    /// Bu tercih veritabanında durmaz, Windows'un başlangıç listesinden okunur.
+    /// İki yerde dursaydı liste dışarıdan değişince ekran yanlış bilgi verirdi.
+    /// </summary>
+    public bool StartWithWindows
+    {
+        get => _autoStart.IsEnabled;
+        set
+        {
+            try
+            {
+                _autoStart.Set(value);
+            }
+            catch (Exception error) when (error is UnauthorizedAccessException or SecurityException or IOException)
+            {
+                _dialogs.ShowError($"Windows'un başlangıç listesi değiştirilemedi.\n\nNeden: {error.Message}");
+            }
+
+            Notify(nameof(StartWithWindows));
+        }
+    }
+
     /// <summary>Seçili mola dakikası. 0, çalışılan süreye göre önerilen molayı anlatır.</summary>
     public int BreakMinutes
     {
@@ -75,7 +103,11 @@ public class SettingsViewModel : ObservableObject
     private string SavedGoalText => _store.Current.DailyGoalMinutes.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Ekran açılınca yarım bırakılmış bir yazı yerine geçerli hedef görünür.</summary>
-    public void Reload() => GoalText = SavedGoalText;
+    public void Reload()
+    {
+        GoalText = SavedGoalText;
+        Notify(nameof(StartWithWindows));
+    }
 
     private void Change(Settings settings, string name)
     {

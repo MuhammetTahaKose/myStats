@@ -56,7 +56,8 @@ public partial class App : Application
 
             // v0.2.0 ile biten seansların XP'si yoktur, burada bir kez tamamlanır.
             new SessionFinisher(database, clock.LocalTimeZone).AwardMissing(clock.GetUtcNow());
-            viewModel = new MainViewModel(database, clock, new MessageBoxDialogs());
+            viewModel = new MainViewModel(
+                database, clock, new MessageBoxDialogs(), new AutoStart(DataFolderName, Environment.ProcessPath!));
         }
         catch (Exception error)
         {
@@ -88,7 +89,11 @@ public partial class App : Application
             }
         };
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
-        window.Show();
+        // Windows ile birlikte başladıysa pencere açılmaz, uygulama tepside bekler.
+        if (!e.Args.Contains(AutoStart.TrayArgument))
+        {
+            window.Show();
+        }
 
         UpdateShortcut(viewModel, window);
         viewModel.SettingsStore.PropertyChanged += (_, _) => UpdateShortcut(viewModel, window);

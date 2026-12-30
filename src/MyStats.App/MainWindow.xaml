@@ -772,6 +772,16 @@
                             </TextBlock>
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox Style="{StaticResource Switch}" Margin="0" IsChecked="{Binding StartWithWindows}">
+                                <TextBlock Text="Windows ile birlikte başla" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="Pencere açılmaz, uygulama sistem tepsisinde bekler." FontSize="13"
+                                       Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </TabItem>
