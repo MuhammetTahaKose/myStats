@@ -2,6 +2,34 @@
 
 Sürüm numaraları [Semantic Versioning](https://semver.org/lang/tr/) kuralına uyar: `BÜYÜK.KÜÇÜK.YAMA`.
 
+## [0.6.0] - 2026-12-31
+
+Uygulama artık pencere önde değilken de iş görüyor: sistem tepsisi, bildirim, küçük sayaç ve genel kısayol.
+
+### Eklendi
+
+- Sistem tepsisi simgesi: üstüne gelince kalan süre yazar, menüsünden seans başlatılır, duraklatılır ve uygulamadan çıkılır
+- Süre dolunca Windows bildirimi, yalnızca pencere önde değilken
+- Küçük sayaç: seans sürerken her şeyin üstünde durur, sürüklenir, üstüne gelince Duraklat ve Bitir çıkar
+- Genel kısayol Ctrl+Alt+F9: seansı başlatır, duraklatır veya sürdürür
+- Uygulamanın kendi simgesi
+
+### Değişti
+
+- Seans veya mola varken pencereyi kapatmak uygulamayı kapatmaz, tepsiye alır. Kapatmak için tepsi menüsünde "Çık" vardır.
+- Uygulama açıkken yeniden açılırsa ikinci pencere açılmaz, ilki öne gelir.
+
+### Önceki sürümden geçiş
+
+- Kayıt dosyasının yapısı değişmedi, bütün kayıtlar yerinde kalır.
+
+### Bilinen sınırlar
+
+- Küçük sayaç, bildirim ve kısayol kapatılamaz, kısayol değiştirilemez.
+- Küçük sayacın yeri, seçilen süre ve görev, uygulama kapanınca hatırlanmaz.
+- Geçmişteki seanslar silinemez ve düzeltilemez, görevleri sonradan değiştirilemez.
+- Uygulamanın içinden istendiğinde yedek alınamaz ve yedek geri yüklenemez.
+
 ## [0.5.0] - 2026-12-31
 
 Çalışmanın dökümü geldi: haftalık süre, ortalama seans, en verimli saat ve ısı haritası.

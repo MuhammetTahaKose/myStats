@@ -5,6 +5,9 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Windows bildirimde ve Görev Yöneticisi'nde bu adı gösterir. -->
+    <AssemblyTitle>myStats</AssemblyTitle>
+    <Product>myStats</Product>
     <UseWPF>true</UseWPF>
     <!-- Yalnızca sistem tepsisi simgesi (NotifyIcon) için. -->
     <UseWindowsForms>true</UseWindowsForms>
