@@ -1,3 +1,5 @@
+using MyStats.Domain;
+
 namespace MyStats.App.Tests;
 
 /// <summary>Sayaç ekranının davranışı. Düğmeye basmak yerine komutu çalıştırır, ekrana bakmak yerine özelliği okur.</summary>
@@ -257,5 +259,24 @@ public class TimerViewModelTests : IDisposable
         Timer.CheckDay();
 
         Assert.Equal(("1 gün", ""), (Timer.Status.StreakText, Timer.Status.StreakNote));
+        Assert.Equal("0 dk", Timer.Status.TodayFocusText);
+    }
+
+    [Fact]
+    public void Today_FollowsSessionsAndTasks()
+    {
+        Assert.Equal(("0 dk", "0"), (Timer.Status.TodayFocusText, Timer.Status.TodayTasksText));
+
+        // 10 dakikadan kısa seans XP vermez ama çalışılan süreye yazılır.
+        _app.WorkAndEnd(minutes: 5);
+        Timer.NewSessionCommand.Execute(null);
+        Assert.Equal("5 dk", Timer.Status.TodayFocusText);
+
+        TaskItem task = _app.AddTask("Ödev", TaskSize.Small);
+        _app.Tasks.ToggleCommand.Execute(task);
+        Assert.Equal("1", Timer.Status.TodayTasksText);
+
+        _app.Tasks.ToggleCommand.Execute(task);
+        Assert.Equal("0", Timer.Status.TodayTasksText);
     }
 }

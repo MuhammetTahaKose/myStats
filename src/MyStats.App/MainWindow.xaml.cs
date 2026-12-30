@@ -187,6 +187,7 @@ public partial class MainWindow : Window
         NextStepText.FontSize = isWide ? 13 : 15;
 
         // Genişken seviye köşede durur ve halka bütün alanın ortasındadır, darken seviye halkanın üstünde yer kaplar.
+        TodayCorner.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
         StatusPanel.Width = isWide ? 230 : double.NaN;
         StatusPanel.HorizontalAlignment = isWide ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         StatusPanel.VerticalAlignment = VerticalAlignment.Top;
@@ -261,6 +262,7 @@ public partial class MainWindow : Window
         _isFocusMode = isOn;
         Motion.FadeTo(_navigationBar, isVisible: !isOn, FadeMilliseconds);
         Motion.FadeTo(StatusPanel, isVisible: !isOn, FadeMilliseconds);
+        Motion.FadeTo(TodayPanel, isVisible: !isOn, FadeMilliseconds);
     }
 
     private void SetGlow(bool isStrong)

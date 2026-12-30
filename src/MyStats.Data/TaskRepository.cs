@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using MyStats.Domain;
 
@@ -103,6 +104,20 @@ public class TaskRepository(Database database)
         }
 
         return tasks;
+    }
+
+    /// <summary>Verilen aralıkta tamamlanan görevlerin sayısı. from dahil, to hariçtir. Sonradan silinenler de sayılır.</summary>
+    public int CountCompletedBetween(DateTimeOffset from, DateTimeOffset to)
+    {
+        const string sql = "SELECT COUNT(*) FROM tasks WHERE completed_at >= $from AND completed_at < $to";
+
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$from", SqlText.FromMoment(from));
+        command.Parameters.AddWithValue("$to", SqlText.FromMoment(to));
+
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
     private static void AddValues(SqliteCommand command, UserTask task, DateTimeOffset now)

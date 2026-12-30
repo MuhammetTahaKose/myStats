@@ -13,8 +13,9 @@ public class MainViewModel
     {
         _sessions = new FocusSessionRepository(database);
         TaskRepository tasks = new(database);
+        PlayerProgress progress = new(
+            new XpRepository(database), new DayTotalsReader(_sessions, tasks, clock.LocalTimeZone), clock);
         TaskCompleter completer = new(database, clock.LocalTimeZone);
-        PlayerProgress progress = new(new XpRepository(database));
         SaveGuard guard = new(dialogs);
 
         Timer = new TimerViewModel(
