@@ -36,7 +36,7 @@ public partial class App : Application
 
             // v0.2.0 ile biten seansların XP'si yoktur, burada bir kez tamamlanır.
             new SessionFinisher(database, clock.LocalTimeZone).AwardMissing(clock.GetUtcNow());
-            viewModel = new MainViewModel(database, clock, ShowSaveError);
+            viewModel = new MainViewModel(database, clock, new MessageBoxDialogs());
         }
         catch (Exception error)
         {
@@ -55,7 +55,4 @@ public partial class App : Application
         // Pencere, ihtiyacı olan nesneyi kendisi oluşturmaz, buradan alır (dependency injection).
         new MainWindow(viewModel).Show();
     }
-
-    private static void ShowSaveError(string message) =>
-        MessageBox.Show(message, "myStats", MessageBoxButton.OK, MessageBoxImage.Warning);
 }

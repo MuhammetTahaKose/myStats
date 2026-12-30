@@ -16,6 +16,24 @@ public sealed class FakeClock(DateTimeOffset start) : TimeProvider
     public void Advance(double minutes) => _now = _now.AddMinutes(minutes);
 }
 
+/// <summary>Pencere açmaz: mesajları saklar, sorulara önceden verilen yanıtı döner.</summary>
+public sealed class FakeDialogs : IDialogs
+{
+    public List<string> Errors { get; } = [];
+
+    public List<string> Questions { get; } = [];
+
+    public bool Answer { get; set; } = true;
+
+    public void ShowError(string message) => Errors.Add(message);
+
+    public bool Confirm(string question)
+    {
+        Questions.Add(question);
+        return Answer;
+    }
+}
+
 /// <summary>Penceresiz uygulama: gerçek view model, geçici klasörde gerçek veritabanı ve sahte saat.</summary>
 public sealed class TestApp : IDisposable
 {
@@ -37,8 +55,9 @@ public sealed class TestApp : IDisposable
 
     public TimerViewModel Timer => Main.Timer;
 
-    /// <summary>Kullanıcıya gösterilecek hata mesajları. Uygulamada bunların yerine pencere açılır.</summary>
-    public List<string> Errors { get; } = [];
+    public TasksViewModel Tasks => Main.Tasks;
+
+    public FakeDialogs Dialogs { get; } = new();
 
     /// <summary>Uygulamayı kapatıp açmayı taklit eder: view model yenidir, veritabanı aynıdır.</summary>
     public void Restart()
@@ -85,5 +104,5 @@ public sealed class TestApp : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private MainViewModel Open() => new(Database, Clock, Errors.Add);
+    private MainViewModel Open() => new(Database, Clock, Dialogs);
 }

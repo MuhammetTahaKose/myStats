@@ -66,11 +66,119 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="NumberBox" TargetType="TextBox">
-        <Setter Property="Width" Value="64" />
-        <Setter Property="Height" Value="36" />
-        <Setter Property="FontSize" Value="16" />
-        <Setter Property="TextAlignment" Value="Center" />
+    <!-- Satırdaki küçük simge düğmesi. Simgeyi Tag taşır, adını AutomationProperties.Name söyler. -->
+    <Style x:Key="IconButton" TargetType="Button">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Frame" CornerRadius="8" BorderThickness="1"
+                            Background="Transparent" BorderBrush="Transparent">
+                        <Path Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                              Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource ControlHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Yan yana duran, yalnızca biri seçilebilen seçenek -->
+    <Style x:Key="ChoiceButton" TargetType="RadioButton">
+        <Setter Property="MinWidth" Value="64" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Frame" CornerRadius="8" BorderThickness="1" Padding="10,0"
+                            Background="Transparent" BorderBrush="{StaticResource CardBorderBrush}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource RingTrackBrush}" />
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Yuvarlak onay düğmesi: açık görevde boş daire, tamamlananda beyaz daire içinde işaret.
+         CheckBox değildir: CheckBox tıklanınca kendi işaretini değiştirir ve görev kaydedilemese de işaretli kalırdı.
+         Buradaki işaret yalnızca DataContext'teki IsCompleted değerinden gelir. -->
+    <Style x:Key="CompleteButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <!-- Saydam zemin, dairenin çevresini de tıklanabilir yapar. -->
+                    <Border x:Name="Frame" Width="32" Height="32" CornerRadius="8" BorderThickness="1"
+                            Background="Transparent" BorderBrush="Transparent">
+                        <Grid Width="20" Height="20">
+                            <Ellipse x:Name="Circle" StrokeThickness="1.5" Fill="Transparent"
+                                     Stroke="{StaticResource MutedTextBrush}" />
+                            <Path x:Name="Mark" Width="12" Height="12" Data="{StaticResource CheckMark}"
+                                  Stroke="{StaticResource WindowBrush}" StrokeThickness="2" Visibility="Hidden"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Circle" Property="Stroke" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                            <Setter TargetName="Circle" Property="Fill" Value="{StaticResource TextBrush}" />
+                            <Setter TargetName="Circle" Property="Stroke" Value="{StaticResource TextBrush}" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="TextField" TargetType="TextBox">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Padding" Value="10,0" />
         <Setter Property="Background" Value="{StaticResource WindowBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -96,6 +204,14 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource TextField}">
+        <Setter Property="Width" Value="64" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="TextAlignment" Value="Center" />
     </Style>
 
     <!-- 4 birimlik ince çubuk. WPF, PART_Track'in genişliğini Value ile çarpıp PART_Indicator'a verir. -->
@@ -251,6 +367,22 @@
         </Setter>
     </Style>
 
+    <!-- Görev satırının çerçevesi. Satırın kendisi değil, içindeki düğmeler Tab ile gezilir. -->
+    <Style x:Key="TaskRow" TargetType="ListBoxItem">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border Margin="0,0,8,8" Padding="8" CornerRadius="10" BorderThickness="1"
+                            Background="{StaticResource CardBrush}"
+                            BorderBrush="{StaticResource CardBorderBrush}">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- ListBox yalnızca ekrana sığan satırları çizer, liste uzayınca da yavaşlamaz. -->
     <Style x:Key="HistoryListBox" TargetType="ListBox">
         <Style.Resources>
@@ -262,6 +394,13 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+    </Style>
+
+    <Style x:Key="TaskListBox" TargetType="ListBox" BasedOn="{StaticResource HistoryListBox}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource TaskRow}" />
+        <Setter Property="Focusable" Value="False" />
+        <!-- Varsayılan Once'tur: Tab listeye bir kez uğrar. Continue ile her satırın düğmelerine uğrar. -->
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue" />
     </Style>
 
 </ResourceDictionary>

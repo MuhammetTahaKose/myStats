@@ -168,7 +168,7 @@ public class TimerViewModelTests : IDisposable
 
         Assert.Equal((TimerState.SaveFailed, "Kaydedilemedi"), (Timer.State, Timer.StatusText));
         Assert.True(Timer.HasSession);
-        Assert.Contains("deneme hatası", Assert.Single(_app.Errors));
+        Assert.Contains("deneme hatası", Assert.Single(_app.Dialogs.Errors));
         Assert.Empty(_app.Main.History);
 
         _app.RepairXpWriting();

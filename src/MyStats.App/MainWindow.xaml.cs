@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _dayTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
     private readonly TimerViewModel _timer;
+    private readonly TasksViewModel _tasks;
     private readonly FrameworkElement _navigationBar;
 
     // Seans sürerken dikkat dağıtan parçalar gizlidir. null: ekran daha hiç çizilmedi.
@@ -55,6 +57,7 @@ public partial class MainWindow : Window
         // XAML'daki bütün Binding'ler bu nesneden başlar.
         DataContext = viewModel;
         _timer = viewModel.Timer;
+        _tasks = viewModel.Tasks;
 
         // Küçük ekranda pencere görünen alandan taşmasın.
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
@@ -67,6 +70,8 @@ public partial class MainWindow : Window
 
         _timer.PropertyChanged += Timer_PropertyChanged;
         _timer.SessionFinished += _ => PlaySummary(_timer.Summary!);
+        _tasks.PropertyChanged += Tasks_PropertyChanged;
+        _tasks.Items.CollectionChanged += Tasks_CollectionChanged;
         _refreshTimer.Tick += (_, _) => _timer.Tick();
         _dayTimer.Tick += (_, _) => _timer.CheckDay();
         _dayTimer.Start();
@@ -96,8 +101,38 @@ public partial class MainWindow : Window
             Motion.Animate(screen, OpacityProperty, to: 1, ScreenChangeMilliseconds);
         }
 
+        if (TasksScreen.IsSelected)
+        {
+            _tasks.Reload();
+        }
+
         ShowState();
     }
+
+    // Kalem düğmesine basınca düzenlenecek yazı hazır beklesin.
+    private void Tasks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TasksViewModel.IsEditing) && _tasks.IsEditing)
+        {
+            FocusTaskTitle();
+        }
+    }
+
+    // Silinen satırla birlikte klavye odağı da kaybolurdu, forma geri verilir.
+    private void Tasks_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Remove)
+        {
+            FocusTaskTitle();
+        }
+    }
+
+    // BeginInvoke: şu anki tıklama bitip form dolduktan sonra çalışır.
+    private void FocusTaskTitle() => Dispatcher.BeginInvoke(() =>
+    {
+        TaskTitleBox.Focus();
+        TaskTitleBox.SelectAll();
+    });
 
     private void Timer_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

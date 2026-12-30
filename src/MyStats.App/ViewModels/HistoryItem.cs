@@ -30,4 +30,7 @@ public class HistoryItem
     public bool IsCompleted { get; }
 
     public string ResultText { get; }
+
+    /// <summary>Ekran okuyucular satırı bu metinle okur.</summary>
+    public override string ToString() => $"{WorkedText}, {StartedAtText}, {ResultText}";
 }
