@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/MyStats.App/MyStats.App.csproj" />
+    <Project Path="src/MyStats.Data/MyStats.Data.csproj" />
     <Project Path="src/MyStats.Domain/MyStats.Domain.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MyStats.Data.Tests/MyStats.Data.Tests.csproj" />
     <Project Path="tests/MyStats.Domain.Tests/MyStats.Domain.Tests.csproj" />
   </Folder>
 </Solution>

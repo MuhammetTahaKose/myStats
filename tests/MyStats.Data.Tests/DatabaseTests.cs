@@ -1,0 +1,154 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+
+namespace MyStats.Data.Tests;
+
+/// <summary>
+/// Bu testler sahte bir nesneyle değil, geçici klasördeki gerçek SQLite dosyasıyla çalışır.
+/// xUnit her test için sınıfı yeniden oluşturur, bu yüzden her testin kendi klasörü olur.
+/// </summary>
+public class DatabaseTests : IDisposable
+{
+    private const string ValidSession =
+        """
+        INSERT INTO focus_sessions
+            (id, planned_ticks, started_at, paused_at, total_paused_ticks, ended_at, created_at, updated_at)
+        VALUES
+            ('a', 15000000000, '2026-01-01', NULL, 0, NULL, '2026-01-01', '2026-01-01')
+        """;
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "myStats-test-" + Guid.NewGuid());
+    private readonly string _path;
+
+    public DatabaseTests()
+    {
+        // Klasör bilerek oluşturulmaz, onu da Database kurmalı.
+        _path = Path.Combine(_folder, "test.db");
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Prepare_FirstRun_CreatesFileAndTable()
+    {
+        Database database = new(_path);
+
+        database.Prepare();
+
+        Assert.True(File.Exists(_path));
+        Assert.True(TableExists(database, "focus_sessions"));
+        Assert.Equal(1, ReadNumber(database, "PRAGMA user_version"));
+    }
+
+    [Fact]
+    public void Prepare_SecondRun_KeepsRowsAndDoesNotRepeatMigration()
+    {
+        new Database(_path).Prepare();
+        Execute(new Database(_path), ValidSession);
+
+        // Migration tekrarlansaydı "table focus_sessions already exists" hatası çıkardı.
+        Database reopened = new(_path);
+        reopened.Prepare();
+
+        Assert.Equal(1, ReadNumber(reopened, "SELECT COUNT(*) FROM focus_sessions"));
+    }
+
+    [Fact]
+    public void Prepare_OlderDatabase_RunsOnlyMissingMigrationAndKeepsRows()
+    {
+        new Database(_path).Prepare();
+        Execute(new Database(_path), ValidSession);
+
+        Migration second = new(2, "ALTER TABLE focus_sessions ADD COLUMN note TEXT;");
+        Database updated = new(_path, [.. Migration.LoadAll(), second]);
+        updated.Prepare();
+
+        Assert.Equal(2, ReadNumber(updated, "PRAGMA user_version"));
+        Assert.Equal(1, ReadNumber(updated, "SELECT COUNT(*) FROM focus_sessions WHERE note IS NULL"));
+    }
+
+    [Fact]
+    public void Prepare_FailingMigration_LeavesNoTrace()
+    {
+        new Database(_path).Prepare();
+        Execute(new Database(_path), ValidSession);
+
+        // İlk iki satır doğru, üçüncüsü hatalı: ilk ikisinin de geri alınması gerekir.
+        Migration broken = new(2,
+            """
+            CREATE TABLE half_done (id TEXT);
+            DELETE FROM focus_sessions;
+            INSERT INTO missing_table VALUES (1);
+            """);
+        Database database = new(_path, [.. Migration.LoadAll(), broken]);
+
+        Assert.Throws<SqliteException>(database.Prepare);
+
+        Assert.False(TableExists(database, "half_done"));
+        Assert.Equal(1, ReadNumber(database, "SELECT COUNT(*) FROM focus_sessions"));
+        Assert.Equal(1, ReadNumber(database, "PRAGMA user_version"));
+    }
+
+    [Fact]
+    public void Prepare_NewerDatabase_ThrowsAndDoesNotTouchFile()
+    {
+        Database database = new(_path);
+        database.Prepare();
+        Execute(database, "PRAGMA user_version = 99");
+        byte[] before = File.ReadAllBytes(_path);
+
+        DatabaseTooNewException error = Assert.Throws<DatabaseTooNewException>(database.Prepare);
+
+        Assert.Contains("99", error.Message);
+        Assert.Equal(before, File.ReadAllBytes(_path));
+    }
+
+    [Theory]
+    [InlineData("planned_ticks = 0")]
+    [InlineData("total_paused_ticks = -1")]
+    [InlineData("paused_at = '2026-01-01', ended_at = '2026-01-01'")]
+    [InlineData("id = NULL")]
+    public void FocusSessions_InvalidValue_IsRejected(string change)
+    {
+        Database database = new(_path);
+        database.Prepare();
+        Execute(database, ValidSession);
+
+        Assert.Throws<SqliteException>(() => Execute(database, $"UPDATE focus_sessions SET {change}"));
+    }
+
+    [Fact]
+    public void LoadAll_NumbersStartAtOneWithoutGaps()
+    {
+        IEnumerable<int> numbers = Migration.LoadAll().Select(migration => migration.Number);
+
+        Assert.NotEmpty(numbers);
+        Assert.Equal(Enumerable.Range(1, numbers.Count()), numbers);
+    }
+
+    private static bool TableExists(Database database, string name) =>
+        ReadNumber(database, $"SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '{name}'") == 1;
+
+    private static void Execute(Database database, string sql)
+    {
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static int ReadNumber(Database database, string sql)
+    {
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        return Convert.ToInt32(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+}
