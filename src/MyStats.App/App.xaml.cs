@@ -5,7 +5,7 @@ using MyStats.Domain;
 
 namespace MyStats.App;
 
-/// <summary>Uygulamanın başlangıcı: veritabanını hazırlar, yarım kalan seansı okur, pencereyi açar.</summary>
+/// <summary>Uygulamanın başlangıcı: veritabanını hazırlar, kayıtlı seansları okur, pencereyi açar.</summary>
 public partial class App : Application
 {
     // Geliştirirken yapılan denemeler gerçek seanslara karışmasın diye klasörler ayrıdır.
@@ -29,11 +29,13 @@ public partial class App : Application
         Database database = new(databasePath);
         FocusSessionRepository repository = new(database);
         FocusSession? activeSession;
+        IReadOnlyList<FocusSession> finishedSessions;
 
         try
         {
             database.Prepare();
             activeSession = repository.GetActive();
+            finishedSessions = repository.GetFinished();
         }
         catch (Exception error)
         {
@@ -50,6 +52,6 @@ public partial class App : Application
         }
 
         // Pencere, ihtiyacı olan nesneleri kendisi oluşturmaz, buradan alır (dependency injection).
-        new MainWindow(repository, activeSession).Show();
+        new MainWindow(repository, activeSession, finishedSessions).Show();
     }
 }
