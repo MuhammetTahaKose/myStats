@@ -10,6 +10,9 @@
     <!-- Görevler: iki onay işareti ve yanlarında birer satır -->
     <Geometry x:Key="TasksIcon">M 2.5,5.8 L 4.2,7.5 L 7.3,3.8 M 10.5,5.8 H 17.5 M 2.5,14 L 4.2,15.7 L 7.3,12 M 10.5,14 H 17.5</Geometry>
 
+    <!-- İstatistik: üç çubuk -->
+    <Geometry x:Key="StatisticsIcon">M 4,16.5 V 10.5 M 10,16.5 V 3.5 M 16,16.5 V 7.5</Geometry>
+
     <!-- Geçmiş: başa dönen ok, ortasında saat ibreleri -->
     <Geometry x:Key="HistoryIcon">M 3.2,6.5 A 7.5,7.5 0 1 1 2.5,10.5 M 2.6,2.8 V 6.8 H 6.6 M 10,6 V 10.3 L 13,12</Geometry>
 

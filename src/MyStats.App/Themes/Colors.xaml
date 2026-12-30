@@ -26,6 +26,10 @@
         <GradientStop Offset="1" Color="#00D32F35" />
     </RadialGradientBrush>
 
+    <!-- Grafikler. Kırmızı yalnızca bugündür. -->
+    <SolidColorBrush x:Key="DataBrush" Color="#B9B9C0" />
+    <SolidColorBrush x:Key="DataDimBrush" Color="#6B6B74" />
+
     <!-- Halka, kutu ve düğmeler -->
     <SolidColorBrush x:Key="RingTrackBrush" Color="#26262C" />
     <SolidColorBrush x:Key="ControlBorderBrush" Color="#3A3A41" />

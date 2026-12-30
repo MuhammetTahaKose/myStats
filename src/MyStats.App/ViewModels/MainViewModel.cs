@@ -20,6 +20,7 @@ public class MainViewModel
 
         Timer = new TimerViewModel(
             _sessions, new SessionFinisher(database, clock.LocalTimeZone), tasks, completer, progress, guard, clock);
+        Statistics = new StatisticsViewModel(new StatisticsReader(_sessions, clock.LocalTimeZone), clock);
         Tasks = new TasksViewModel(tasks, completer, progress, guard, dialogs, clock);
 
         // Görevler ekranında yapılan değişiklik, sayaçtaki seçiciye ve özete de yansır.
@@ -30,6 +31,8 @@ public class MainViewModel
     public TimerViewModel Timer { get; }
 
     public TasksViewModel Tasks { get; }
+
+    public StatisticsViewModel Statistics { get; }
 
     /// <summary>Biten seanslar, en yeni başta.</summary>
     public ObservableCollection<HistoryItem> History { get; } = [];
