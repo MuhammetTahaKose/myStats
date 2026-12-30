@@ -30,6 +30,13 @@
     <SolidColorBrush x:Key="DataBrush" Color="#B9B9C0" />
     <SolidColorBrush x:Key="DataDimBrush" Color="#6B6B74" />
 
+    <!-- Isı haritasının kademeleri: çalışma arttıkça açılır -->
+    <SolidColorBrush x:Key="Heat0Brush" Color="#1D1D21" />
+    <SolidColorBrush x:Key="Heat1Brush" Color="#45454D" />
+    <SolidColorBrush x:Key="Heat2Brush" Color="#73737C" />
+    <SolidColorBrush x:Key="Heat3Brush" Color="#ABABB3" />
+    <SolidColorBrush x:Key="Heat4Brush" Color="#EDEDEF" />
+
     <!-- Halka, kutu ve düğmeler -->
     <SolidColorBrush x:Key="RingTrackBrush" Color="#26262C" />
     <SolidColorBrush x:Key="ControlBorderBrush" Color="#3A3A41" />

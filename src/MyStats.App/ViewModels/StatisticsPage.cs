@@ -21,6 +21,8 @@ public class StatisticsPage
         BestHourText = statistics.BestHour is { } hour ? FormatHour(hour) : NoValue;
         DayBars = CreateDayBars(statistics);
         HourBars = CreateHourBars(statistics);
+        HeatDays = CreateHeatDays(statistics);
+        WorkedDaysText = $"{statistics.Days.Count} gün çalışıldı";
     }
 
     /// <summary>Son 26 haftada biten seans var mı? Yoksa grafikler yerine bir açıklama görünür.</summary>
@@ -41,6 +43,14 @@ public class StatisticsPage
 
     /// <summary>Günün 24 saati.</summary>
     public IReadOnlyList<ChartBar> HourBars { get; }
+
+    /// <summary>
+    /// Isı haritasının kareleri. Izgara satır satır dolduğu için sıra da öyledir:
+    /// önce 26 haftanın pazartesileri, sonra salıları.
+    /// </summary>
+    public IReadOnlyList<HeatDay> HeatDays { get; }
+
+    public string WorkedDaysText { get; }
 
     private static List<ChartBar> CreateDayBars(FocusStatistics statistics)
     {
@@ -77,6 +87,30 @@ public class StatisticsPage
                 "", "", GetRatio(worked, longest), kind,
                 $"{FormatHour(hour)}: {DurationText.Format(worked)}");
         }).ToList();
+    }
+
+    private static List<HeatDay> CreateHeatDays(FocusStatistics statistics)
+    {
+        DateOnly first = FocusStatistics.GetFirstDay(statistics.Today);
+        List<HeatDay> days = [];
+
+        for (int weekday = 0; weekday < 7; weekday++)
+        {
+            for (int week = 0; week < FocusStatistics.Weeks; week++)
+            {
+                DateOnly day = first.AddDays(week * 7 + weekday);
+                TimeSpan worked = statistics.GetDay(day);
+
+                days.Add(day > statistics.Today
+                    ? new HeatDay(null, false, "")
+                    : new HeatDay(
+                        FocusStatistics.GetHeatLevel(worked),
+                        day == statistics.Today,
+                        $"{day.ToString("d MMM yyyy", Turkish)}: {DurationText.Format(worked)}"));
+            }
+        }
+
+        return days;
     }
 
     // Hiç çalışma yoksa en uzun değer 0'dır ve bölme yapılamaz.

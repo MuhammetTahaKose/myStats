@@ -379,6 +379,44 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Isı haritasının karesi. Rengini HeatDay.Level belirler, bugünün çerçevesi kırmızıdır. -->
+    <Style x:Key="HeatSquare" TargetType="Border">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Margin" Value="2" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Background" Value="{StaticResource Heat0Brush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Level}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Hidden" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="1">
+                <Setter Property="Background" Value="{StaticResource Heat1Brush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="2">
+                <Setter Property="Background" Value="{StaticResource Heat2Brush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="3">
+                <Setter Property="Background" Value="{StaticResource Heat3Brush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Level}" Value="4">
+                <Setter Property="Background" Value="{StaticResource Heat4Brush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsToday}" Value="True">
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                <Setter Property="BorderThickness" Value="2" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Isı haritasının altındaki açıklama: renkli kare ve anlamı -->
+    <Style x:Key="LegendSquare" TargetType="Border">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+        <Setter Property="Margin" Value="0,0,5,0" />
+        <Setter Property="CornerRadius" Value="3" />
+    </Style>
+
     <!-- Uzayınca dikey kayan ekran. Tab ile seçilince ok tuşları kaydırır. -->
     <Style x:Key="ScrollingScreen" TargetType="ScrollViewer">
         <Style.Resources>
