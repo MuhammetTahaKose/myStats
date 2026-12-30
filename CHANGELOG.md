@@ -2,6 +2,40 @@
 
 Sürüm numaraları [Semantic Versioning](https://semver.org/lang/tr/) kuralına uyar: `BÜYÜK.KÜÇÜK.YAMA`.
 
+## [1.0.0] - 2026-12-31
+
+Planlanan ilk sürümün bütün özellikleri tamamlandı: ayarlar, günlük hedef, yedekleme ve kurulum dosyası eklendi.
+
+### Eklendi
+
+- Ayarlar ekranı: mola süresi, bildirim, küçük sayaç ve klavye kısayolu. Değişiklikler hemen geçerli olur
+- Günlük odak hedefi: panodaki "Bugün" bölümü hedefe kalan süreyi gösterir, hedef XP vermez
+- Yedek alma ve geri yükleme. Geri yüklemeden önce şimdiki kayıtların kopyası `yedekler` klasörüne alınır
+- Windows ile birlikte başlama seçeneği. Kapalı gelir, açılırsa uygulama tepside başlar
+- Yönetici izni istemeyen kurulum dosyası. Tek dosyalık `.exe` de yayınlanmaya devam eder
+
+### Düzeltildi
+
+- Klavyeyle bir düğmeye basınca odak kaybolmuyor, görünen ilk düğmeye geçiyor
+- Küçük pencerede istatistik ekranı klavyeyle kaydırılabiliyor
+- Görev formunda Tab tuşu önce görevin adına gidiyor
+- Tamamlanan görevlerin yazısı artık okunacak kadar belirgin
+- XP kazandırmayan seansın bildiriminde "+0 XP" yazmıyor
+
+### Önceki sürümden geçiş
+
+- Kayıt dosyasına ayarlar tablosu eklenir, bütün kayıtlar yerinde kalır. Güncellemeden önceki hali `yedekler` klasörüne kopyalanır.
+- Güncellenen dosya v0.6.0 veya daha eski bir sürümle açılmaz.
+
+### Bilinen sınırlar
+
+- Uygulama uzun süreli günlük kullanımda henüz sınanmadı. Hedef, 14 gün boyunca veri kaybı olmadan kullanmak.
+- Klavye kısayolunun tuşları değiştirilemez.
+- Küçük sayacın yeri, seçilen süre ve görev, uygulama kapanınca hatırlanmaz.
+- Geçmişteki seanslar silinemez ve düzeltilemez, görevleri sonradan değiştirilemez.
+- Yedek kendiliğinden düzenli olarak alınmaz, düğmeye basmak gerekir.
+- Dosyalar dijital imzalı değildir.
+
 ## [0.6.0] - 2026-12-31
 
 Uygulama artık pencere önde değilken de iş görüyor: sistem tepsisi, bildirim, küçük sayaç ve genel kısayol.
