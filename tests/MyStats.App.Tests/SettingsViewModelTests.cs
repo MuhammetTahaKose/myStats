@@ -81,6 +81,20 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void StartWithWindows_IsOffUntilChosen()
+    {
+        Assert.False(Settings.StartWithWindows);
+
+        Settings.StartWithWindows = true;
+        Assert.True(_app.AutoStart.IsEnabled);
+
+        _app.AutoStart.IsBlocked = true;
+        Settings.StartWithWindows = false;
+        Assert.True(Settings.StartWithWindows);
+        Assert.Single(_app.Dialogs.Errors);
+    }
+
+    [Fact]
     public void FailedSave_KeepsOldSettingAndTellsScreen()
     {
         _app.Execute("CREATE TRIGGER fail_settings BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'deneme'); END");

@@ -36,6 +36,24 @@ public sealed class FakeDialogs : IDialogs
     }
 }
 
+/// <summary>Bilgisayarın başlangıç listesine dokunmaz.</summary>
+public sealed class FakeAutoStart : IAutoStart
+{
+    public bool IsEnabled { get; private set; }
+
+    public bool IsBlocked { get; set; }
+
+    public void Set(bool isEnabled)
+    {
+        if (IsBlocked)
+        {
+            throw new UnauthorizedAccessException("deneme");
+        }
+
+        IsEnabled = isEnabled;
+    }
+}
+
 /// <summary>Penceresiz uygulama: gerçek view model, geçici klasörde gerçek veritabanı ve sahte saat.</summary>
 public sealed class TestApp : IDisposable
 {
@@ -70,6 +88,8 @@ public sealed class TestApp : IDisposable
     }
 
     public FakeDialogs Dialogs { get; } = new();
+
+    public FakeAutoStart AutoStart { get; } = new();
 
     /// <summary>Uygulamayı kapatıp açmayı taklit eder: view model yenidir, veritabanı aynıdır.</summary>
     public void Restart()
@@ -128,5 +148,5 @@ public sealed class TestApp : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private MainViewModel Open() => new(Database, Clock, Dialogs);
+    private MainViewModel Open() => new(Database, Clock, Dialogs, AutoStart);
 }
