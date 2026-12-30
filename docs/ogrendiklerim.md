@@ -128,3 +128,45 @@ kalan     = süre - çalışılan
 ### Yayın
 
 **Geriye dönük uyumluluk (backward compatibility):** Yeni sürüm eski veriyi açabilmelidir. İkinci migration yalnızca yeni tablo ekler, eski seanslara dokunmaz. Eski sürüm yeni dosyayı açmayı reddeder, böylece bilmediği yapıyı bozmaz.
+
+## v0.4.0: Görevler
+
+### Ekran mantığını ayırma
+
+**MVVM (Model, View, ViewModel):** Model veriyi ve kuralları tutar (`FocusSession`, `UserTask`). View ekranı çizer (`MainWindow.xaml`). ViewModel ikisinin arasındadır (`TimerViewModel`): ne gösterileceğine karar verir ama pencereyi tanımaz. Bu yüzden ekranın davranışı pencere açılmadan test edilir.
+
+**`INotifyPropertyChanged`:** Özellik değişince ekrana haber veren arayüz (interface). Observer deseninin (pattern) WPF'teki halidir. `ObservableObject` bunu tek yerde yapar. Listeler için aynı işi `ObservableCollection` görür.
+
+**`ICommand`:** Düğmenin yapacağı işi nesne olarak taşır. XAML metodun adını değil, `RelayCommand` nesnesini bilir.
+
+**İki yönlü bağlama (two-way binding):** Ekran özelliği gösterir, kullanıcı değiştirince özelliğe yazar. Süre seçenekleri ve görev adı kutusu böyle çalışır.
+
+**Bağımlılığı dışarıdan verme (dependency injection):** `TimerViewModel` saati kendisi okumaz, `TimeProvider` alır. Uygulama gerçek saati, test elle ilerletilen sahte saati verir. Mesaj kutuları da `IDialogs` arayüzüyle aynı şekilde ayrıldı.
+
+**Yeniden düzenleme (refactoring):** Davranışı değiştirmeden kodu düzenlemek. MVVM'e geçiş yeni özelliklerden önce, ayrı bir issue'da yapıldı. Böylece bir şey bozulsaydı nedeni belli olurdu.
+
+### Veri
+
+**Yabancı anahtar (foreign key):** `focus_sessions.task_id`, `tasks` tablosundaki bir satırı gösterir. Veritabanı, var olmayan bir görevin yazılmasına izin vermez.
+
+**`LEFT JOIN`:** Soldaki tablonun her satırını getirir, sağda karşılığı yoksa `NULL` yazar. `JOIN` kullanılsaydı görevsiz seanslar geçmişten kaybolurdu.
+
+**Var olan tabloya sütun ekleme:** Üçüncü migration `ALTER TABLE ... ADD COLUMN` kullanır. Eski satırlarda yeni sütun `NULL` olur, bu da "görevsiz" demektir.
+
+**Yumuşak silme (soft delete):** Silinen görevin satırı kalır, `deleted_at` dolar. Geçmişteki seans, görevin adını bu sayede hâlâ okur.
+
+**Dengeleyici kayıt (compensating entry):** Geri alınan görevin XP satırı silinmez, eksi değerli satır eklenir. Ödül hangi güne yazıldıysa o günden düşülür.
+
+**Türetilmiş değer (derived state):** Bugünün toplamları saklanmaz, kayıtlardan hesaplanır. Aynı bilgiyi iki yerde tutmamak, veritabanı dersindeki normalizasyonun da amacıdır.
+
+**Yarı açık aralık (half-open interval):** Gün, başlangıcı dahil, ertesi günün başlangıcı hariç alınır. Hiçbir an iki güne birden düşmez.
+
+### Test ve hata ayıklama
+
+**Tek doğruluk kaynağı (single source of truth):** Onay kutusu kendi işaretini tuttuğu için kaydedilmeyen görev tamamlanmış görünebiliyordu. İşaret artık yalnızca kayıttaki durumdan geliyor.
+
+**Duman testi (smoke test):** XAML'da yanlış yazılan kaynak adı derlemede değil, pencere açılırken hata verir. `MainWindowTests` pencereyi ve bütün ekranları kurarak bunu yakalar.
+
+**Hata mesajını okuma:** `XamlParseException` yalnızca nerede olduğunu söyler. Asıl neden `Inner Exception` satırındadır: "'ThinScrollBar' adlı kaynak bulunamıyor".
+
+**Sınır değer testi (boundary testing):** Mola uzunluğu 49,99, 50, 89,99 ve 90 dakika için ayrı ayrı denenir. Hatalar en çok eşiğin tam üstünde ve hemen altında çıkar.
