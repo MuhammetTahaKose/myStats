@@ -105,6 +105,209 @@ public class FocusSessionTests
             () => new FocusSession(TimeSpan.FromMinutes(minutes), Start));
     }
 
+    [Fact]
+    public void SessionEndedEarly_WorkedTimeExcludesPauses()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(5));
+        session.Resume(At(10));
+        session.End(At(17));
+
+        // 17 dakika geçti, 5 dakikası duraklamaydı.
+        Assert.Equal(At(17), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(12), session.GetWorked(At(17)));
+        Assert.Equal(TimeSpan.FromMinutes(12), session.GetWorked(At(60)));
+    }
+
+    [Fact]
+    public void ExpiredSession_EndsWhenTimeRanOutNotWhenNoticed()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(5));
+        session.Resume(At(10));
+        session.End(At(90));
+
+        // 25 dakika çalışma + 5 dakika duraklama: süre 30. dakikada doldu.
+        Assert.Equal(At(30), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(25), session.GetWorked(At(90)));
+    }
+
+    [Fact]
+    public void SessionEndedWhilePaused_LastPauseIsNotCountedAsWork()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+        session.End(At(15));
+
+        Assert.False(session.IsPaused);
+        Assert.Equal(At(15), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(5), session.TotalPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), session.GetWorked(At(15)));
+    }
+
+    [Fact]
+    public void EndedSession_DoesNotChangeAnymore()
+    {
+        FocusSession session = CreateSession();
+
+        session.End(At(10));
+        session.End(At(12));
+        session.Pause(At(13));
+        session.Resume(At(14));
+
+        Assert.Equal(At(10), session.EndedAt);
+        Assert.False(session.IsPaused);
+        Assert.Equal(TimeSpan.Zero, session.TotalPaused);
+    }
+
+    [Fact]
+    public void ExpiredSession_CannotBePaused()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(30));
+
+        Assert.False(session.IsPaused);
+    }
+
+    [Theory]
+    [InlineData(59, false)]
+    [InlineData(60, true)]
+    public void EndedSession_BelongsInHistoryFromOneMinute(int seconds, bool expected)
+    {
+        FocusSession session = CreateSession();
+
+        session.End(Start.AddSeconds(seconds));
+
+        Assert.Equal(expected, session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void ShortWorkWithLongPause_DoesNotBelongInHistory()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(Start.AddSeconds(30));
+        session.End(At(20));
+
+        Assert.False(session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void UnendedSession_DoesNotBelongInHistory()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+
+        Assert.False(session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void ClockMovedBack_WorkedTimeIsNotNegative()
+    {
+        FocusSession session = CreateSession();
+
+        Assert.Equal(TimeSpan.Zero, session.GetWorked(At(-10)));
+
+        session.End(At(-10));
+
+        Assert.Equal(Start, session.EndedAt);
+    }
+
+    [Fact]
+    public void ClockMovedBackWhilePaused_KeepsWorkedTime()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+        session.End(At(5));
+
+        Assert.Equal(TimeSpan.Zero, session.TotalPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), session.GetWorked(At(5)));
+    }
+
+    [Fact]
+    public void RestoredRunningSession_HasSameRemaining()
+    {
+        FocusSession original = CreateSession();
+        original.Pause(At(5));
+        original.Resume(At(10));
+
+        FocusSession restored = RestoreCopy(original);
+
+        // 20 dakika geçti, 5 dakikası duraklamaydı: 15 dakika çalışıldı.
+        Assert.False(restored.IsPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), restored.GetRemaining(At(20)));
+        Assert.Equal(original.GetRemaining(At(20)), restored.GetRemaining(At(20)));
+    }
+
+    [Fact]
+    public void RestoredPausedSession_HasSameRemainingAndCanResume()
+    {
+        FocusSession original = CreateSession();
+        original.Pause(At(10));
+
+        FocusSession restored = RestoreCopy(original);
+
+        Assert.True(restored.IsPaused);
+        Assert.Equal(TimeSpan.FromMinutes(15), restored.GetRemaining(At(60)));
+
+        restored.Resume(At(60));
+
+        Assert.Equal(TimeSpan.FromMinutes(14), restored.GetRemaining(At(61)));
+    }
+
+    [Fact]
+    public void RestoredEndedSession_KeepsEndAndWorkedTime()
+    {
+        FocusSession original = CreateSession();
+        original.End(At(12));
+
+        FocusSession restored = RestoreCopy(original);
+
+        Assert.Equal(At(12), restored.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(12), restored.GetWorked(At(60)));
+        Assert.True(restored.BelongsInHistory);
+    }
+
+    [Fact]
+    public void SessionExpiredBeforeRestore_EndsWhenTimeRanOut()
+    {
+        FocusSession restored = RestoreCopy(CreateSession());
+
+        restored.End(At(300));
+
+        Assert.Equal(At(25), restored.EndedAt);
+    }
+
+    // Dakika olarak: süre, duraklama toplamı, duraklatma anı, bitiş anı
+    [Theory]
+    [InlineData(0, 0, null, null)]    // süre sıfır
+    [InlineData(25, -1, null, null)]  // duraklama toplamı eksi
+    [InlineData(25, 0, 5, 10)]        // hem duraklatılmış hem bitmiş
+    [InlineData(25, 0, -5, null)]     // başlamadan duraklatılmış
+    [InlineData(25, 0, null, -5)]     // başlamadan bitmiş
+    [InlineData(25, 10, null, 5)]     // duraklama, geçen süreden uzun
+    [InlineData(25, 0, null, 26)]     // seansın süresinden çok çalışılmış
+    public void RestoringInconsistentValues_IsRejected(int duration, int totalPaused, int? pausedAt, int? endedAt)
+    {
+        // ThrowsAny, ArgumentException'dan türeyen ArgumentOutOfRangeException'ı da kabul eder.
+        Assert.ThrowsAny<ArgumentException>(() => FocusSession.Restore(
+            TimeSpan.FromMinutes(duration),
+            Start,
+            TimeSpan.FromMinutes(totalPaused),
+            pausedAt == null ? null : At(pausedAt.Value),
+            endedAt == null ? null : At(endedAt.Value)));
+    }
+
+    // Kaydedip geri okumayı taklit eder: yeni nesne yalnızca eskisinin değerlerinden kurulur.
+    private static FocusSession RestoreCopy(FocusSession session) => FocusSession.Restore(
+        session.Duration, session.StartedAt, session.TotalPaused, session.PausedAt, session.EndedAt);
+
     private static FocusSession CreateSession() => new(TimeSpan.FromMinutes(25), Start);
 
     private static DateTimeOffset At(int minutes) => Start.AddMinutes(minutes);
