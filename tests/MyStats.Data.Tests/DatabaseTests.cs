@@ -48,6 +48,7 @@ public class DatabaseTests : IDisposable
         Assert.True(File.Exists(_path));
         Assert.True(TableExists(database, "focus_sessions"));
         Assert.True(TableExists(database, "xp_events"));
+        Assert.True(TableExists(database, "tasks"));
         Assert.Equal(LatestVersion, ReadNumber(database, "PRAGMA user_version"));
     }
 
@@ -76,6 +77,27 @@ public class DatabaseTests : IDisposable
 
         Assert.Equal(NextVersion, ReadNumber(updated, "PRAGMA user_version"));
         Assert.Equal(1, ReadNumber(updated, "SELECT COUNT(*) FROM focus_sessions WHERE note IS NULL"));
+    }
+
+    [Fact]
+    public void Prepare_Version2Database_KeepsSessionsAndXpWithoutTask()
+    {
+        // v0.3.0'ın dosyası: yalnızca ilk iki migration çalışmış.
+        Database old = new(_path, Migration.LoadAll().Take(2).ToList());
+        old.Prepare();
+        Execute(old, ValidSession);
+        Execute(
+            old,
+            """
+            INSERT INTO xp_events (id, source_type, source_id, day, amount, created_at, updated_at)
+            VALUES ('x', 'focus_session', 'a', '2026-01-01', 75, '2026-01-01', '2026-01-01')
+            """);
+
+        Database updated = new(_path);
+        updated.Prepare();
+
+        Assert.Equal(1, ReadNumber(updated, "SELECT COUNT(*) FROM focus_sessions WHERE id = 'a' AND task_id IS NULL"));
+        Assert.Equal(75, ReadNumber(updated, "SELECT SUM(amount) FROM xp_events"));
     }
 
     [Fact]

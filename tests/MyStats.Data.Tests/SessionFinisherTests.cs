@@ -196,13 +196,10 @@ public class SessionFinisherTests : IDisposable
         string path = Path.Combine(_folder, "old.db");
         Database old = new(path, Migration.LoadAll().Take(1).ToList());
         old.Prepare();
-        FocusSessionRepository oldSessions = new(old);
-        AddEndedSession(oldSessions, Start, minutes: 25);
-        AddEndedSession(oldSessions, Start.AddHours(1), minutes: 5);
-        AddEndedSession(oldSessions, Start.AddDays(1), minutes: 10);
-        FocusSession running = new(TimeSpan.FromMinutes(25), Start.AddDays(2));
-        oldSessions.Add(running, Start.AddDays(2));
-        IEnumerable<Guid> idsBefore = oldSessions.GetFinished().Select(session => session.Id).ToList();
+        Guid first = AddOldSession(old, Start, workedMinutes: 25);
+        Guid tooShort = AddOldSession(old, Start.AddHours(1), workedMinutes: 5);
+        Guid last = AddOldSession(old, Start.AddDays(1), workedMinutes: 10);
+        Guid running = AddOldSession(old, Start.AddDays(2), workedMinutes: null);
 
         Database upgraded = new(path);
         XpRepository xp = new(upgraded);
@@ -215,8 +212,10 @@ public class SessionFinisherTests : IDisposable
 
             Assert.Equal(75 + 10 + 30 + 10, xp.GetTotal());
             Assert.Equal(4, ReadEvents(upgraded).Count);
-            Assert.Equal(idsBefore, new FocusSessionRepository(upgraded).GetFinished().Select(session => session.Id));
-            Assert.Equal(running.Id, new FocusSessionRepository(upgraded).GetActive()?.Id);
+            Assert.Equal(
+                [last, tooShort, first],
+                new FocusSessionRepository(upgraded).GetFinished().Select(session => session.Id));
+            Assert.Equal(running, new FocusSessionRepository(upgraded).GetActive()?.Id);
         }
     }
 
@@ -241,12 +240,29 @@ public class SessionFinisherTests : IDisposable
         return session;
     }
 
-    private static void AddEndedSession(FocusSessionRepository sessions, DateTimeOffset startedAt, int minutes)
+    // Bugünkü repository yeni sütunları da yazar, eski dosyada onlar yoktur. Bu yüzden satır o günkü SQL ile eklenir.
+    private static Guid AddOldSession(Database database, DateTimeOffset startedAt, int? workedMinutes)
     {
-        FocusSession session = new(TimeSpan.FromMinutes(minutes), startedAt);
-        sessions.Add(session, startedAt);
-        session.End(startedAt.AddMinutes(minutes));
-        sessions.Update(session, startedAt.AddMinutes(minutes));
+        Guid id = Guid.NewGuid();
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText =
+            """
+            INSERT INTO focus_sessions
+                (id, planned_ticks, started_at, total_paused_ticks, ended_at, created_at, updated_at)
+            VALUES ($id, $plannedTicks, $startedAt, 0, $endedAt, $startedAt, $startedAt)
+            """;
+        command.Parameters.AddWithValue("$id", id.ToString());
+        command.Parameters.AddWithValue("$plannedTicks", TimeSpan.FromMinutes(25).Ticks);
+        command.Parameters.AddWithValue("$startedAt", startedAt.ToString("O", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue(
+            "$endedAt",
+            workedMinutes is int minutes
+                ? startedAt.AddMinutes(minutes).ToString("O", CultureInfo.InvariantCulture)
+                : DBNull.Value);
+        command.ExecuteNonQuery();
+
+        return id;
     }
 
     private void SetNet(XpSource source, int amount)

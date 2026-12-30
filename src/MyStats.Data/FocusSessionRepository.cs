@@ -12,7 +12,7 @@ namespace MyStats.Data;
 public class FocusSessionRepository(Database database)
 {
     // Okurken sütunlara sıra numarasıyla erişilir. Sıra, ReadSession metodundakiyle aynı olmalı.
-    private const string Columns = "id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at";
+    private const string Columns = "id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at, task_id";
 
     /// <summary>Yeni seansı ekler.</summary>
     public void Add(FocusSession session, DateTimeOffset now)
@@ -20,10 +20,10 @@ public class FocusSessionRepository(Database database)
         const string sql =
             """
             INSERT INTO focus_sessions
-                (id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at,
+                (id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at, task_id,
                  created_at, updated_at, deleted_at)
             VALUES
-                ($id, $plannedTicks, $startedAt, $totalPausedTicks, $pausedAt, $endedAt,
+                ($id, $plannedTicks, $startedAt, $totalPausedTicks, $pausedAt, $endedAt, $taskId,
                  $now, $now, $deletedAt)
             """;
 
@@ -32,11 +32,12 @@ public class FocusSessionRepository(Database database)
         command.CommandText = sql;
         command.Parameters.AddWithValue("$plannedTicks", session.Duration.Ticks);
         command.Parameters.AddWithValue("$startedAt", SqlText.FromMoment(session.StartedAt));
+        command.Parameters.AddWithValue("$taskId", (object?)session.TaskId?.ToString() ?? DBNull.Value);
         AddChangingValues(command, session, now);
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Kayıtlı seansın son durumunu yazar. Süre ve başlangıç hiç değişmediği için yazılmaz.</summary>
+    /// <summary>Kayıtlı seansın son durumunu yazar. Süre, başlangıç ve görev hiç değişmediği için yazılmaz.</summary>
     /// <exception cref="InvalidOperationException">Seans daha önce eklenmemiş.</exception>
     public void Update(FocusSession session, DateTimeOffset now)
     {
@@ -167,5 +168,6 @@ public class FocusSessionRepository(Database database)
         startedAt: SqlText.ToMoment(reader.GetString(2)),
         totalPaused: TimeSpan.FromTicks(reader.GetInt64(3)),
         pausedAt: reader.IsDBNull(4) ? null : SqlText.ToMoment(reader.GetString(4)),
-        endedAt: reader.IsDBNull(5) ? null : SqlText.ToMoment(reader.GetString(5)));
+        endedAt: reader.IsDBNull(5) ? null : SqlText.ToMoment(reader.GetString(5)),
+        taskId: reader.IsDBNull(6) ? null : Guid.Parse(reader.GetString(6)));
 }
