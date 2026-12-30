@@ -1,0 +1,51 @@
+<Window x:Class="MyStats.App.MiniTimerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="myStats küçük sayaç"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" SizeToContent="WidthAndHeight"
+        Foreground="{StaticResource TextBrush}" FontFamily="Segoe UI" FontSize="13">
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="ShowIf" />
+
+        <!-- Focusable=False: düğmeye basmak, yazı yazılan programın klavye odağını almaz. -->
+        <Style x:Key="MiniButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Width" Value="72" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Pill" Background="{StaticResource CardBrush}" BorderBrush="{StaticResource ControlBorderBrush}"
+            BorderThickness="1" CornerRadius="21" Height="42" Padding="16,0,14,0" Cursor="SizeAll"
+            ToolTip="Sürükleyerek taşı, çift tıklayınca myStats açılır">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,9,0">
+                <Ellipse.Style>
+                    <Style TargetType="Ellipse">
+                        <Setter Property="Fill" Value="{StaticResource DataDimBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                <Setter Property="Fill" Value="{StaticResource AccentBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Ellipse.Style>
+            </Ellipse>
+            <TextBlock Text="{Binding TimeText}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                       Typography.NumeralAlignment="Tabular" />
+            <TextBlock Text="{Binding StatusText}" Margin="9,0,0,0" VerticalAlignment="Center"
+                       Foreground="{StaticResource MutedTextBrush}"
+                       Visibility="{Binding IsPaused, Converter={StaticResource ShowIf}}" />
+
+            <StackPanel Orientation="Horizontal" Margin="6,0,0,0"
+                        Visibility="{Binding IsMouseOver, ElementName=Pill, Converter={StaticResource ShowIf}}">
+                <Button Content="{Binding ToggleText}" Style="{StaticResource MiniButton}" Command="{Binding ToggleCommand}" />
+                <Button Content="Bitir" Style="{StaticResource MiniButton}" Command="{Binding EndCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</Window>

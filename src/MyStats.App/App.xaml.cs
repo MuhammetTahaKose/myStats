@@ -88,6 +88,9 @@ public partial class App : Application
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
         window.Show();
 
+        // Kendi görünme koşulunu kendisi izler.
+        _ = new MiniTimerWindow(viewModel.Timer, window);
+
         _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(window.BringToFront));
     }
 
