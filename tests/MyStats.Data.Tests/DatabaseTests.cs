@@ -17,6 +17,10 @@ public class DatabaseTests : IDisposable
             ('a', 15000000000, '2026-01-01', NULL, 0, NULL, '2026-01-01', '2026-01-01')
         """;
 
+    // Uygulamadaki son migration'dan bir sonraki numara. Yeni migration eklenince testler bozulmaz.
+    private static readonly int LatestVersion = Migration.LoadAll().Count;
+    private static readonly int NextVersion = LatestVersion + 1;
+
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "myStats-test-" + Guid.NewGuid());
     private readonly string _path;
 
@@ -43,7 +47,8 @@ public class DatabaseTests : IDisposable
 
         Assert.True(File.Exists(_path));
         Assert.True(TableExists(database, "focus_sessions"));
-        Assert.Equal(1, ReadNumber(database, "PRAGMA user_version"));
+        Assert.True(TableExists(database, "xp_events"));
+        Assert.Equal(LatestVersion, ReadNumber(database, "PRAGMA user_version"));
     }
 
     [Fact]
@@ -65,11 +70,11 @@ public class DatabaseTests : IDisposable
         new Database(_path).Prepare();
         Execute(new Database(_path), ValidSession);
 
-        Migration second = new(2, "ALTER TABLE focus_sessions ADD COLUMN note TEXT;");
-        Database updated = new(_path, [.. Migration.LoadAll(), second]);
+        Migration next = new(NextVersion, "ALTER TABLE focus_sessions ADD COLUMN note TEXT;");
+        Database updated = new(_path, [.. Migration.LoadAll(), next]);
         updated.Prepare();
 
-        Assert.Equal(2, ReadNumber(updated, "PRAGMA user_version"));
+        Assert.Equal(NextVersion, ReadNumber(updated, "PRAGMA user_version"));
         Assert.Equal(1, ReadNumber(updated, "SELECT COUNT(*) FROM focus_sessions WHERE note IS NULL"));
     }
 
@@ -80,7 +85,7 @@ public class DatabaseTests : IDisposable
         Execute(new Database(_path), ValidSession);
 
         // İlk iki satır doğru, üçüncüsü hatalı: ilk ikisinin de geri alınması gerekir.
-        Migration broken = new(2,
+        Migration broken = new(NextVersion,
             """
             CREATE TABLE half_done (id TEXT);
             DELETE FROM focus_sessions;
@@ -92,7 +97,7 @@ public class DatabaseTests : IDisposable
 
         Assert.False(TableExists(database, "half_done"));
         Assert.Equal(1, ReadNumber(database, "SELECT COUNT(*) FROM focus_sessions"));
-        Assert.Equal(1, ReadNumber(database, "PRAGMA user_version"));
+        Assert.Equal(LatestVersion, ReadNumber(database, "PRAGMA user_version"));
     }
 
     [Fact]
@@ -107,6 +112,20 @@ public class DatabaseTests : IDisposable
 
         Assert.Contains("99", error.Message);
         Assert.Equal(before, File.ReadAllBytes(_path));
+    }
+
+    [Fact]
+    public void XpEvents_ZeroAmount_IsRejected()
+    {
+        Database database = new(_path);
+        database.Prepare();
+
+        Assert.Throws<SqliteException>(() => Execute(
+            database,
+            """
+            INSERT INTO xp_events (id, source_type, source_id, day, amount, created_at, updated_at)
+            VALUES ('a', 'streak', '2026-01-01', '2026-01-01', 0, '2026-01-01', '2026-01-01')
+            """));
     }
 
     [Theory]
