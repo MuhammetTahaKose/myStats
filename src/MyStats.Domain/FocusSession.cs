@@ -25,6 +25,49 @@ public class FocusSession
         StartedAt = now;
     }
 
+    /// <summary>
+    /// Daha önce kaydedilmiş seansı değerlerinden yeniden kurar.
+    /// Değerler birlikte anlamlı değilse seans oluşturmaz, hata verir.
+    /// </summary>
+    public static FocusSession Restore(
+        TimeSpan duration,
+        DateTimeOffset startedAt,
+        TimeSpan totalPaused,
+        DateTimeOffset? pausedAt,
+        DateTimeOffset? endedAt)
+    {
+        if (totalPaused < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(totalPaused), "Duraklama toplamı eksi olamaz.");
+        }
+
+        if (pausedAt != null && endedAt != null)
+        {
+            throw new ArgumentException("Seans aynı anda hem duraklatılmış hem bitmiş olamaz.");
+        }
+
+        // Sürenin donduğu an. Çalışan seansta yoktur, o zaman denetlenecek bir şey de yoktur.
+        DateTimeOffset? stop = endedAt ?? pausedAt;
+
+        if (stop != null)
+        {
+            TimeSpan worked = stop.Value - startedAt - totalPaused;
+
+            if (worked < TimeSpan.Zero || worked > duration)
+            {
+                throw new ArgumentException("Çalışılan süre sıfır ile seansın süresi arasında olmalı.");
+            }
+        }
+
+        // Sürenin sıfırdan büyük olduğunu constructor denetler.
+        return new FocusSession(duration, startedAt)
+        {
+            TotalPaused = totalPaused,
+            PausedAt = pausedAt,
+            EndedAt = endedAt,
+        };
+    }
+
     public TimeSpan Duration { get; }
 
     public DateTimeOffset StartedAt { get; }

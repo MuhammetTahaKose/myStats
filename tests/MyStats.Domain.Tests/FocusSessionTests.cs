@@ -230,6 +230,84 @@ public class FocusSessionTests
         Assert.Equal(TimeSpan.FromMinutes(10), session.GetWorked(At(5)));
     }
 
+    [Fact]
+    public void RestoredRunningSession_HasSameRemaining()
+    {
+        FocusSession original = CreateSession();
+        original.Pause(At(5));
+        original.Resume(At(10));
+
+        FocusSession restored = RestoreCopy(original);
+
+        // 20 dakika geçti, 5 dakikası duraklamaydı: 15 dakika çalışıldı.
+        Assert.False(restored.IsPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), restored.GetRemaining(At(20)));
+        Assert.Equal(original.GetRemaining(At(20)), restored.GetRemaining(At(20)));
+    }
+
+    [Fact]
+    public void RestoredPausedSession_HasSameRemainingAndCanResume()
+    {
+        FocusSession original = CreateSession();
+        original.Pause(At(10));
+
+        FocusSession restored = RestoreCopy(original);
+
+        Assert.True(restored.IsPaused);
+        Assert.Equal(TimeSpan.FromMinutes(15), restored.GetRemaining(At(60)));
+
+        restored.Resume(At(60));
+
+        Assert.Equal(TimeSpan.FromMinutes(14), restored.GetRemaining(At(61)));
+    }
+
+    [Fact]
+    public void RestoredEndedSession_KeepsEndAndWorkedTime()
+    {
+        FocusSession original = CreateSession();
+        original.End(At(12));
+
+        FocusSession restored = RestoreCopy(original);
+
+        Assert.Equal(At(12), restored.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(12), restored.GetWorked(At(60)));
+        Assert.True(restored.BelongsInHistory);
+    }
+
+    [Fact]
+    public void SessionExpiredBeforeRestore_EndsWhenTimeRanOut()
+    {
+        FocusSession restored = RestoreCopy(CreateSession());
+
+        restored.End(At(300));
+
+        Assert.Equal(At(25), restored.EndedAt);
+    }
+
+    // Dakika olarak: süre, duraklama toplamı, duraklatma anı, bitiş anı
+    [Theory]
+    [InlineData(0, 0, null, null)]    // süre sıfır
+    [InlineData(25, -1, null, null)]  // duraklama toplamı eksi
+    [InlineData(25, 0, 5, 10)]        // hem duraklatılmış hem bitmiş
+    [InlineData(25, 0, -5, null)]     // başlamadan duraklatılmış
+    [InlineData(25, 0, null, -5)]     // başlamadan bitmiş
+    [InlineData(25, 10, null, 5)]     // duraklama, geçen süreden uzun
+    [InlineData(25, 0, null, 26)]     // seansın süresinden çok çalışılmış
+    public void RestoringInconsistentValues_IsRejected(int duration, int totalPaused, int? pausedAt, int? endedAt)
+    {
+        // ThrowsAny, ArgumentException'dan türeyen ArgumentOutOfRangeException'ı da kabul eder.
+        Assert.ThrowsAny<ArgumentException>(() => FocusSession.Restore(
+            TimeSpan.FromMinutes(duration),
+            Start,
+            TimeSpan.FromMinutes(totalPaused),
+            pausedAt == null ? null : At(pausedAt.Value),
+            endedAt == null ? null : At(endedAt.Value)));
+    }
+
+    // Kaydedip geri okumayı taklit eder: yeni nesne yalnızca eskisinin değerlerinden kurulur.
+    private static FocusSession RestoreCopy(FocusSession session) => FocusSession.Restore(
+        session.Duration, session.StartedAt, session.TotalPaused, session.PausedAt, session.EndedAt);
+
     private static FocusSession CreateSession() => new(TimeSpan.FromMinutes(25), Start);
 
     private static DateTimeOffset At(int minutes) => Start.AddMinutes(minutes);
