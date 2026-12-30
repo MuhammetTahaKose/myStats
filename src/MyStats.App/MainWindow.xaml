@@ -782,6 +782,33 @@
                                        Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
                         </StackPanel>
                     </Border>
+
+                    <!-- Bu kartın Binding'leri BackupViewModel nesnesinden okur. -->
+                    <Border x:Name="BackupCard" Style="{StaticResource Card}"
+                            DataContext="{Binding DataContext.Backup, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                        <StackPanel>
+                            <TextBlock Text="Yedek" Margin="0,0,0,6" />
+                            <TextBlock Text="Seansların, görevlerin, XP'lerin ve ayarların tek dosyaya yazılır."
+                                       FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="Yedek al" Style="{StaticResource SecondaryButton}" MinWidth="110" Margin="0,0,8,8"
+                                        Command="{Binding BackUpCommand}" />
+                                <Button Content="Geri yükle" Style="{StaticResource SecondaryButton}" MinWidth="110" Margin="0,0,0,8"
+                                        Command="{Binding RestoreCommand}" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ResultText}" FontSize="13" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ResultText}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </TabItem>

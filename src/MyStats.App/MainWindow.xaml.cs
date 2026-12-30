@@ -79,6 +79,11 @@ public partial class MainWindow : Window
         _timer.SessionFinished += _ => PlaySummary(_timer.Summary!, isNew: true);
         _tasks.PropertyChanged += Tasks_PropertyChanged;
         _tasks.Items.CollectionChanged += Tasks_CollectionChanged;
+
+        // Sonuç yazısı kartın en altındadır, ekranın dışında kalabilir. Loaded: yazı yerleştikten sonra kaydırılır.
+        viewModel.Backup.PropertyChanged += (_, _) =>
+            Dispatcher.InvokeAsync(BackupCard.BringIntoView, DispatcherPriority.Loaded);
+
         _refreshTimer.Tick += (_, _) => _timer.Tick();
         _dayTimer.Tick += (_, _) => _timer.CheckDay();
         _dayTimer.Start();
@@ -88,6 +93,24 @@ public partial class MainWindow : Window
 
         // Süresi uygulama kapalıyken dolan seans burada biter. Pencere artık dinlediği için özeti de görünür.
         _timer.Tick();
+    }
+
+    /// <summary>Yedek geri yüklenince eski pencerenin yerine, aynı yerde ve aynı ekranda açılır.</summary>
+    public void TakePlaceOf(MainWindow old)
+    {
+        Rect place = old.RestoreBounds;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (place.Left, place.Top, place.Width, place.Height);
+        WindowState = old.WindowState;
+        SettingsScreen.IsSelected = true;
+    }
+
+    // Çalışan bir DispatcherTimer, kapanan pencereyi ve onun eski kayıtlarını bellekte tutardı.
+    protected override void OnClosed(EventArgs e)
+    {
+        _refreshTimer.Stop();
+        _dayTimer.Stop();
+        base.OnClosed(e);
     }
 
     /// <summary>Pencereyi gösterir ve öne getirir, küçültülmüşse geri açar.</summary>
@@ -134,7 +157,6 @@ public partial class MainWindow : Window
         {
             _viewModel.ReloadHistory();
         }
-
         else if (SettingsScreen.IsSelected)
         {
             _viewModel.Settings.Reload();

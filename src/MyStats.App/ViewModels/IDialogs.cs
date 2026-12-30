@@ -10,4 +10,10 @@ public interface IDialogs
 
     /// <summary>Kullanıcı onaylarsa true döner.</summary>
     bool Confirm(string question);
+
+    /// <summary>Yedeğin yazılacağı dosyanın yolu. Vazgeçilirse null.</summary>
+    string? ChooseBackupTarget(string suggestedName);
+
+    /// <summary>Geri yüklenecek yedeğin yolu. Vazgeçilirse null.</summary>
+    string? ChooseBackup();
 }
