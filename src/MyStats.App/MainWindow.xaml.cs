@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -195,6 +196,7 @@ public partial class MainWindow : Window
         switch (e.PropertyName)
         {
             case nameof(TimerViewModel.State):
+                KeepFocusInTimer();
                 ShowState();
                 break;
 
@@ -212,6 +214,18 @@ public partial class MainWindow : Window
             case nameof(TimerViewModel.RingProgress) when !_timer.IsSummary:
                 Motion.Set(this, RingProgressProperty, _timer.RingProgress);
                 break;
+        }
+    }
+
+    // Basılan düğme durum değişince gizlenir (Başlat, yerini Duraklat'a bırakır) ve klavye odağı boşta kalırdı.
+    // Odak o sırada görünen ilk düğmeye geçer. Loaded: yeni düğmeler yerleştikten sonra.
+    private void KeepFocusInTimer()
+    {
+        if (Keyboard.FocusedElement is Button button && button.IsDescendantOf(TimerColumn))
+        {
+            Dispatcher.InvokeAsync(
+                () => (_timer.IsSummary ? SummaryButtons : TimerButtons).MoveFocus(new TraversalRequest(FocusNavigationDirection.First)),
+                DispatcherPriority.Loaded);
         }
     }
 

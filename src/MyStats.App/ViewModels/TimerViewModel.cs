@@ -250,7 +250,7 @@ public class TimerViewModel : ObservableObject
             EndSession();
             notice = Summary == null
                 ? null
-                : new TimerNotice("Seans bitti", $"{DurationText.Format(Summary.Worked)} odak, +{Summary.GainedXp} XP");
+                : new TimerNotice("Seans bitti", DescribeResult(Summary));
         }
         else if (_break?.IsFinished(Now) == true)
         {
@@ -584,5 +584,13 @@ public class TimerViewModel : ObservableObject
         int totalSeconds = (int)Math.Ceiling(time.TotalSeconds);
 
         return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
+    }
+
+    // Kısa seans XP kazandırmaz. "+0 XP" bir ceza gibi okunurdu, onun yerine yalnızca çalışılan süre yazılır.
+    private static string DescribeResult(SessionSummary summary)
+    {
+        string worked = $"{DurationText.Format(summary.Worked)} odak";
+
+        return summary.GainedXp == 0 ? worked : $"{worked}, +{summary.GainedXp} XP";
     }
 }

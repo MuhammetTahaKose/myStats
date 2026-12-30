@@ -26,6 +26,18 @@ public sealed class TimeUpTests : IDisposable
     }
 
     [Fact]
+    public void SessionWithoutXp_NotifiesOnlyDuration()
+    {
+        _app.Timer.Duration = DurationChoice.Custom;
+        _app.Timer.MinutesText = "5";
+        _app.Timer.StartCommand.Execute(null);
+        _app.Clock.Advance(minutes: 5);
+        _app.Timer.Tick();
+
+        Assert.Equal([new TimerNotice("Seans bitti", "5 dk odak")], _notices);
+    }
+
+    [Fact]
     public void EndButton_DoesNotNotify()
     {
         _app.WorkAndEnd(minutes: 10);

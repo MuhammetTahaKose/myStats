@@ -74,6 +74,11 @@ public class PlayerStatus
         int left = goalMinutes - (int)focus.TotalMinutes;
         string goal = DurationText.Format(TimeSpan.FromMinutes(goalMinutes));
 
+        if (left == goalMinutes)
+        {
+            return $"Hedef {goal}";
+        }
+
         return left > 0
             ? $"Hedef {goal}, {DurationText.Format(TimeSpan.FromMinutes(left))} kaldı"
             : $"Hedef {goal}, tamam";
