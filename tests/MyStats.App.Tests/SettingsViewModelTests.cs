@@ -44,6 +44,43 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void DailyGoal_ShowsProgressOfToday()
+    {
+        Assert.Equal(0, _app.Timer.Status.GoalRatio);
+        Assert.Equal("Hedef 1 sa, 1 sa kaldı", _app.Timer.Status.GoalText);
+
+        _app.WorkAndEnd(minutes: 15);
+        Assert.Equal(0.25, _app.Timer.Status.GoalRatio);
+        Assert.Equal("Hedef 1 sa, 45 dk kaldı", _app.Timer.Status.GoalText);
+
+        Settings.GoalText = "10";
+        Assert.Equal(1, _app.Timer.Status.GoalRatio);
+        Assert.Equal("Hedef 10 dk, tamam", _app.Timer.Status.GoalText);
+
+        // Hedef XP vermez: 15 dakikanın 45 XP'si ve serinin 10 XP'si.
+        Assert.Equal(55, _app.ReadNumber("SELECT SUM(amount) FROM xp_events"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("9")]
+    [InlineData("721")]
+    [InlineData("-60")]
+    [InlineData("altmış")]
+    public void InvalidGoal_IsExplainedAndNotSaved(string text)
+    {
+        Settings.GoalText = "90";
+        Settings.GoalText = text;
+
+        Assert.NotEqual("", Settings.GoalErrorText);
+        Assert.Equal(90, _app.Main.SettingsStore.Current.DailyGoalMinutes);
+
+        Settings.Reload();
+        Assert.Equal("90", Settings.GoalText);
+        Assert.Equal("", Settings.GoalErrorText);
+    }
+
+    [Fact]
     public void FailedSave_KeepsOldSettingAndTellsScreen()
     {
         _app.Execute("CREATE TRIGGER fail_settings BEFORE INSERT ON settings BEGIN SELECT RAISE(ABORT, 'deneme'); END");

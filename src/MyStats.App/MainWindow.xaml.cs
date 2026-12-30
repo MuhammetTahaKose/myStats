@@ -135,6 +135,11 @@ public partial class MainWindow : Window
             _viewModel.ReloadHistory();
         }
 
+        else if (SettingsScreen.IsSelected)
+        {
+            _viewModel.Settings.Reload();
+        }
+
         ShowState();
     }
 

@@ -13,8 +13,9 @@ public class PlayerStatus
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     /// <param name="totals">Bugünün toplamları.</param>
+    /// <param name="goalMinutes">Günlük odak hedefi.</param>
     /// <param name="summary">Seans yeni bittiyse sonucu, yoksa null.</param>
-    public PlayerStatus(XpSnapshot xp, DateOnly today, DayTotals totals, SessionSummary? summary)
+    public PlayerStatus(XpSnapshot xp, DateOnly today, DayTotals totals, int goalMinutes, SessionSummary? summary)
     {
         LevelProgress level = LevelProgress.FromTotalXp(xp.TotalXp);
         Streak streak = Streak.FromWorkedDays(xp.WorkedDays, today);
@@ -25,6 +26,8 @@ public class PlayerStatus
         StreakText = $"{streak.Days} gün";
         StreakNote = DescribeStreak(streak, isTodayWorked: xp.WorkedDays.Contains(today));
         TodayFocusText = DurationText.Format(totals.Focus);
+        GoalRatio = Math.Min(1, totals.Focus.TotalMinutes / goalMinutes);
+        GoalText = DescribeGoal(totals.Focus, goalMinutes);
         TodayTasksText = totals.CompletedTasks.ToString(CultureInfo.InvariantCulture);
         NextStepText = DescribeNextStep(level, xp.TotalXp);
         RewardText = summary == null ? "" : DescribeReward(summary);
@@ -48,6 +51,12 @@ public class PlayerStatus
     /// <summary>Bugün biten seansların toplam süresi.</summary>
     public string TodayFocusText { get; }
 
+    /// <summary>Günlük hedefin ne kadarı doldu, 0 ile 1 arası.</summary>
+    public double GoalRatio { get; }
+
+    /// <summary>Günlük hedefe kalan süre.</summary>
+    public string GoalText { get; }
+
     /// <summary>Bugün tamamlanan görev sayısı.</summary>
     public string TodayTasksText { get; }
 
@@ -58,6 +67,17 @@ public class PlayerStatus
 
     /// <summary>Seviye atlandıysa yeni seviye, atlanmadıysa boş.</summary>
     public string LevelUpText { get; }
+
+    private static string DescribeGoal(TimeSpan focus, int goalMinutes)
+    {
+        // Ekrandaki süre tam dakikadır. Kalan da ondan hesaplanır ki ikisinin toplamı hedefi versin.
+        int left = goalMinutes - (int)focus.TotalMinutes;
+        string goal = DurationText.Format(TimeSpan.FromMinutes(goalMinutes));
+
+        return left > 0
+            ? $"Hedef {goal}, {DurationText.Format(TimeSpan.FromMinutes(left))} kaldı"
+            : $"Hedef {goal}, tamam";
+    }
 
     private static string DescribeReward(SessionSummary summary)
     {

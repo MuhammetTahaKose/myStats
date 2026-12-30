@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyStats.Domain;
 
 namespace MyStats.App;
@@ -12,7 +13,36 @@ public class SettingsViewModel : ObservableObject
     {
         _store = store;
         _guard = guard;
+        GoalText = SavedGoalText;
     }
+
+    /// <summary>Günlük hedef kutusundaki metin. Yalnızca geçerli sayı kaydedilir, geçersizken eski hedef sürer.</summary>
+    public string GoalText
+    {
+        get;
+        set
+        {
+            if (!Set(ref field, value))
+            {
+                return;
+            }
+
+            bool isNumber = int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out int minutes);
+            bool isValid = isNumber && Settings.IsValidDailyGoal(minutes);
+
+            GoalErrorText = isValid
+                ? ""
+                : $"{Settings.MinDailyGoalMinutes} ile {Settings.MaxDailyGoalMinutes} arasında bir tam sayı yazın. " +
+                  $"Şu anki hedef {SavedGoalText} dakika.";
+
+            if (isValid && minutes != _store.Current.DailyGoalMinutes)
+            {
+                Change(_store.Current with { DailyGoalMinutes = minutes }, nameof(GoalText));
+            }
+        }
+    }
+
+    public string GoalErrorText { get; private set => Set(ref field, value); } = "";
 
     public bool ShowNotifications
     {
@@ -41,6 +71,11 @@ public class SettingsViewModel : ObservableObject
 
     /// <summary>Kısayol açık olduğu halde çalışmıyorsa nedeni, çalışıyorsa boş. Uygulama, kısayolu kaydettirince yazar.</summary>
     public string ShortcutNote { get; set => Set(ref field, value); } = "";
+
+    private string SavedGoalText => _store.Current.DailyGoalMinutes.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Ekran açılınca yarım bırakılmış bir yazı yerine geçerli hedef görünür.</summary>
+    public void Reload() => GoalText = SavedGoalText;
 
     private void Change(Settings settings, string name)
     {
