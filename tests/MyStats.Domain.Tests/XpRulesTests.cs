@@ -1,0 +1,51 @@
+namespace MyStats.Domain.Tests;
+
+public class XpRulesTests
+{
+    // Theory: aynı test, her InlineData satırındaki değerlerle bir kez çalışır.
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(9, 0)]
+    [InlineData(10, 30)]
+    [InlineData(11, 33)]
+    [InlineData(25, 75)]
+    [InlineData(60, 180)]
+    [InlineData(180, 540)]
+    public void WorkedMinutes_GiveThreeXpEachFromTenMinutes(int minutes, int expectedXp)
+    {
+        Assert.Equal(expectedXp, XpRules.GetFocusXp(TimeSpan.FromMinutes(minutes)));
+    }
+
+    [Fact]
+    public void JustUnderTenMinutes_GivesNoXp()
+    {
+        // Tick, TimeSpan'in tutabildiği en küçük süredir: saniyenin on milyonda biri.
+        TimeSpan justUnder = TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1);
+
+        Assert.Equal(0, XpRules.GetFocusXp(justUnder));
+    }
+
+    [Theory]
+    [InlineData(10, 59, 30)]
+    [InlineData(24, 59, 72)]
+    [InlineData(25, 1, 75)]
+    public void UnfinishedMinute_GivesNoXp(int minutes, int seconds, int expectedXp)
+    {
+        Assert.Equal(expectedXp, XpRules.GetFocusXp(new TimeSpan(0, minutes, seconds)));
+    }
+
+    [Fact]
+    public void SessionEndedEarly_GivesXpForWorkedTimeWithoutPauses()
+    {
+        DateTimeOffset start = new(2026, 1, 1, 14, 0, 0, TimeSpan.Zero);
+        FocusSession session = new(TimeSpan.FromMinutes(25), start);
+
+        // 20 dakika geçti, 5 dakikası duraklamaydı: 15 dakika çalışıldı.
+        session.Pause(start.AddMinutes(5));
+        session.Resume(start.AddMinutes(10));
+        session.End(start.AddMinutes(20));
+
+        Assert.Equal(45, XpRules.GetFocusXp(session.GetWorked(session.EndedAt!.Value)));
+    }
+}
