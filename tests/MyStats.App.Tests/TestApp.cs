@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.IO;
 using Microsoft.Data.Sqlite;
 using MyStats.Data;
+using MyStats.Domain;
 
 namespace MyStats.App.Tests;
 
@@ -57,6 +59,16 @@ public sealed class TestApp : IDisposable
 
     public TasksViewModel Tasks => Main.Tasks;
 
+    /// <summary>Geçmiş ekranı açılınca görünecek satırlar.</summary>
+    public IReadOnlyList<HistoryItem> History
+    {
+        get
+        {
+            Main.ReloadHistory();
+            return Main.History;
+        }
+    }
+
     public FakeDialogs Dialogs { get; } = new();
 
     /// <summary>Uygulamayı kapatıp açmayı taklit eder: view model yenidir, veritabanı aynıdır.</summary>
@@ -72,6 +84,18 @@ public sealed class TestApp : IDisposable
         Timer.StartCommand.Execute(null);
         Clock.Advance(minutes);
         Timer.EndCommand.Execute(null);
+    }
+
+    /// <summary>Görevler ekranından görev ekler.</summary>
+    public TaskItem AddTask(string title, TaskSize size)
+    {
+        // Aynı anda eklenen iki görevin sırası belirsiz olurdu.
+        Clock.Advance(minutes: 1);
+        Tasks.TitleText = title;
+        Tasks.Size = size;
+        Tasks.SaveCommand.Execute(null);
+
+        return Tasks.Items[0];
     }
 
     public void Execute(string sql)

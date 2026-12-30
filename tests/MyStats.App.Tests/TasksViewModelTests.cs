@@ -171,13 +171,5 @@ public class TasksViewModelTests : IDisposable
         Assert.Single(Tasks.Items);
     }
 
-    private TaskItem Add(string title, TaskSize size)
-    {
-        _app.Clock.Advance(minutes: 1);
-        Tasks.TitleText = title;
-        Tasks.Size = size;
-        Tasks.SaveCommand.Execute(null);
-
-        return Tasks.Items[0];
-    }
+    private TaskItem Add(string title, TaskSize size) => _app.AddTask(title, size);
 }

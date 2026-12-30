@@ -41,7 +41,7 @@ public class SessionFinisherTests : IDisposable
     {
         FocusSession session = FinishSession(Start, minutes: 25);
 
-        Assert.Equal(session.EndedAt, Assert.Single(_sessions.GetFinished()).EndedAt);
+        Assert.Equal(session.EndedAt, Assert.Single(_sessions.GetHistory()).Session.EndedAt);
         Assert.Equal(85, _xp.GetTotal());
         Assert.Equal(
             [$"focus_session {session.Id} 2026-01-01 75", "streak 2026-01-01 2026-01-01 10"],
@@ -71,7 +71,7 @@ public class SessionFinisherTests : IDisposable
     {
         FinishSession(Start, minutes: 9);
 
-        Assert.Single(_sessions.GetFinished());
+        Assert.Single(_sessions.GetHistory());
         Assert.Empty(ReadEvents());
 
         // Kısa seans günün seri ödülünü harcamaz, sıradaki seans onu alır.
@@ -154,7 +154,7 @@ public class SessionFinisherTests : IDisposable
         Assert.Throws<SqliteException>(() => _finisher.Finish(session, Start.AddMinutes(25)));
 
         Assert.Empty(ReadEvents());
-        Assert.Empty(_sessions.GetFinished());
+        Assert.Empty(_sessions.GetHistory());
         Assert.Equal(session.Id, _sessions.GetActive()?.Id);
 
         // Engel kalkınca aynı düğmeye yeniden basılabilir.
@@ -214,7 +214,7 @@ public class SessionFinisherTests : IDisposable
             Assert.Equal(4, ReadEvents(upgraded).Count);
             Assert.Equal(
                 [last, tooShort, first],
-                new FocusSessionRepository(upgraded).GetFinished().Select(session => session.Id));
+                new FocusSessionRepository(upgraded).GetHistory().Select(entry => entry.Session.Id));
             Assert.Equal(running, new FocusSessionRepository(upgraded).GetActive()?.Id);
         }
     }

@@ -47,6 +47,18 @@ public class SessionSummaryTests
     }
 
     [Fact]
+    public void TaskXp_IsAddedAndTakenBack()
+    {
+        SessionSummary summary = SessionSummary.Create(EndSession(workedMinutes: 25), 0, 85);
+
+        SessionSummary completed = summary.WithTaskXp(taskXp: 60, totalXp: 145);
+        Assert.Equal((60, 145), (completed.TaskXp, completed.GainedXp));
+        Assert.Equal(LevelProgress.FromTotalXp(145), completed.After);
+
+        Assert.Equal(summary, completed.WithTaskXp(taskXp: 0, totalXp: 85));
+    }
+
+    [Fact]
     public void NewLevel_StartsWithEmptyOldPart()
     {
         SessionSummary summary = SessionSummary.Create(EndSession(workedMinutes: 25), 0, 85);
