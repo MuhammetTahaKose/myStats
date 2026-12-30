@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,7 +11,7 @@ using MyStats.Domain;
 namespace MyStats.App;
 
 /// <summary>
-/// Sayaç ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
+/// Sayaç ve geçmiş ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
 /// </summary>
 /// <remarks>
 /// Seans her değiştiğinde hemen kaydedilir, kapanış beklenmez: zorla kapatılan uygulamada kapanış kodu çalışmaz.
@@ -26,19 +27,31 @@ public partial class MainWindow : Window
 
     private readonly FocusSessionRepository _repository;
 
+    // Listeye eleman eklenince ekrana haber verir, satır kendiliğinden belirir. En yeni seans baştadır.
+    private readonly ObservableCollection<HistoryItem> _history;
+
     // Seans yoksa null olur, ekran "Hazır" durumundadır.
     private FocusSession? _session;
 
     /// <param name="repository">Seansların kaydedileceği yer.</param>
     /// <param name="activeSession">Önceki açılıştan yarım kalan seans, yoksa null.</param>
-    public MainWindow(FocusSessionRepository repository, FocusSession? activeSession)
+    /// <param name="finishedSessions">Geçmişte gösterilecek seanslar, en yeniden eskiye.</param>
+    public MainWindow(
+        FocusSessionRepository repository,
+        FocusSession? activeSession,
+        IReadOnlyList<FocusSession> finishedSessions)
     {
         InitializeComponent();
 
         _repository = repository;
         _session = activeSession;
+        _history = new ObservableCollection<HistoryItem>(
+            finishedSessions.Select(session => new HistoryItem(session)));
+        HistoryList.ItemsSource = _history;
         _timer.Tick += Timer_Tick;
         MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
+
+        // Süresi uygulama kapalıyken dolan seans burada biter, bu yüzden liste daha önce hazırlanır.
         Refresh();
     }
 
@@ -84,7 +97,7 @@ public partial class MainWindow : Window
     private void EndButton_Click(object sender, RoutedEventArgs e)
     {
         // Kaydedilemezse seans ekranda kalır, düğmeye yeniden basılabilir.
-        if (ChangeSession((session, now) => session.End(now)))
+        if (EndSession())
         {
             ReturnToReady();
         }
@@ -113,6 +126,25 @@ public partial class MainWindow : Window
         return TrySave(() => _repository.Update(session, now));
     }
 
+    /// <summary>
+    /// Seansı bitirir, kaydeder ve geçmiş listesine ekler. Kaydedilemezse listeye eklemez, false döner.
+    /// </summary>
+    private bool EndSession()
+    {
+        if (_session == null || !ChangeSession((session, now) => session.End(now)))
+        {
+            return false;
+        }
+
+        // 1 dakikadan kısa çalışılan seans geçmişe girmez.
+        if (_session.BelongsInHistory)
+        {
+            _history.Insert(0, new HistoryItem(_session));
+        }
+
+        return true;
+    }
+
     private static bool TrySave(Action save)
     {
         try
@@ -139,7 +171,7 @@ public partial class MainWindow : Window
         // Süre uygulama kapalıyken dolduysa da buradan geçer: End, bitişi sürenin dolduğu an olarak hesaplar.
         if (_session is { EndedAt: null } && _session.IsFinished(DateTimeOffset.UtcNow))
         {
-            ChangeSession((session, now) => session.End(now));
+            EndSession();
         }
 
         UpdateScreen();
