@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- LibraryImport'un ürettiği kod işaretçi (pointer) kullanır. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Yalnızca "dotnet publish" komutunda geçerli: .NET'i de içeren tek bir .exe üretir. -->

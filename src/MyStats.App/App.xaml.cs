@@ -15,9 +15,21 @@ public partial class App : Application
     private const string DataFolderName = "myStats";
 #endif
 
+    private SingleInstance? _instance;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // İki pencere aynı seansı ayrı ayrı yönetirdi. İkinci açılış bu yüzden veritabanına hiç dokunmaz.
+        _instance = new SingleInstance(DataFolderName);
+
+        if (!_instance.IsFirst)
+        {
+            _instance.AskFirstToShow();
+            Shutdown();
+            return;
+        }
 
         // LocalApplicationData, Windows'ta %LOCALAPPDATA% klasörüdür.
         string databasePath = Path.Combine(
@@ -53,6 +65,15 @@ public partial class App : Application
         }
 
         // Pencere, ihtiyacı olan nesneyi kendisi oluşturmaz, buradan alır (dependency injection).
-        new MainWindow(viewModel).Show();
+        MainWindow window = new(viewModel);
+        window.Show();
+
+        _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(window.BringToFront));
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _instance?.Dispose();
+        base.OnExit(e);
     }
 }

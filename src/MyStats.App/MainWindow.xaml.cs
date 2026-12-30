@@ -90,6 +90,20 @@ public partial class MainWindow : Window
         _timer.Tick();
     }
 
+    /// <summary>Pencereyi gösterir ve öne getirir, küçültülmüşse geri açar.</summary>
+    public void BringToFront()
+    {
+        Show();
+
+        if (WindowState == WindowState.Minimized)
+        {
+            // Normal yapmak yetmezdi: ekranı kaplayan pencere eski boyutuna dönmeli.
+            SystemCommands.RestoreWindow(this);
+        }
+
+        Activate();
+    }
+
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize);
 
     private void Screens_SelectionChanged(object sender, SelectionChangedEventArgs e)
