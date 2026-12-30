@@ -1,10 +1,11 @@
 ﻿using System.IO;
 using System.Windows;
 using MyStats.Data;
+using MyStats.Domain;
 
 namespace MyStats.App;
 
-/// <summary>Uygulamanın başlangıcı: önce veritabanını hazırlar, sonra pencereyi açar.</summary>
+/// <summary>Uygulamanın başlangıcı: veritabanını hazırlar, yarım kalan seansı okur, pencereyi açar.</summary>
 public partial class App : Application
 {
     // Geliştirirken yapılan denemeler gerçek seanslara karışmasın diye klasörler ayrıdır.
@@ -25,15 +26,22 @@ public partial class App : Application
             DataFolderName,
             "mystats.db");
 
+        Database database = new(databasePath);
+        FocusSessionRepository repository = new(database);
+        FocusSession? activeSession;
+
         try
         {
-            new Database(databasePath).Prepare();
+            database.Prepare();
+            activeSession = repository.GetActive();
         }
         catch (Exception error)
         {
             // Neden ne olursa olsun veritabanı olmadan devam edilmez: seanslar sessizce kaybolurdu.
             MessageBox.Show(
-                $"Veritabanı açılamadı.\n\n{error.Message}\n\nDosya: {databasePath}",
+                "Seans kayıtları okunamadığı için myStats açılamadı.\n\n" +
+                $"Neden: {error.Message}\n\n" +
+                $"Uygulama kayıt dosyasını silmedi. Dosyanın yeri:\n{databasePath}",
                 "myStats",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -41,6 +49,7 @@ public partial class App : Application
             return;
         }
 
-        new MainWindow().Show();
+        // Pencere, ihtiyacı olan nesneleri kendisi oluşturmaz, buradan alır (dependency injection).
+        new MainWindow(repository, activeSession).Show();
     }
 }

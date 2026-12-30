@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Data.Sqlite;
+using MyStats.Data;
 using MyStats.Domain;
 
 namespace MyStats.App;
@@ -10,6 +12,9 @@ namespace MyStats.App;
 /// <summary>
 /// Sayaç ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
 /// </summary>
+/// <remarks>
+/// Seans her değiştiğinde hemen kaydedilir, kapanış beklenmez: zorla kapatılan uygulamada kapanış kodu çalışmaz.
+/// </remarks>
 public partial class MainWindow : Window
 {
     private const int DefaultMinutes = 25;
@@ -19,19 +24,25 @@ public partial class MainWindow : Window
     // Süreyi saymaz, yalnızca ekranı saniyede 5 kez yeniler.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
+    private readonly FocusSessionRepository _repository;
+
     // Seans yoksa null olur, ekran "Hazır" durumundadır.
     private FocusSession? _session;
 
-    public MainWindow()
+    /// <param name="repository">Seansların kaydedileceği yer.</param>
+    /// <param name="activeSession">Önceki açılıştan yarım kalan seans, yoksa null.</param>
+    public MainWindow(FocusSessionRepository repository, FocusSession? activeSession)
     {
         InitializeComponent();
 
+        _repository = repository;
+        _session = activeSession;
         _timer.Tick += Timer_Tick;
         MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
-        UpdateScreen();
+        Refresh();
     }
 
-    private void Timer_Tick(object? sender, EventArgs e) => UpdateScreen();
+    private void Timer_Tick(object? sender, EventArgs e) => Refresh();
 
     private void MinutesBox_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -47,29 +58,90 @@ public partial class MainWindow : Window
             return;
         }
 
-        _session = new FocusSession(TimeSpan.FromMinutes(minutes), DateTimeOffset.UtcNow);
-        UpdateScreen();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        FocusSession session = new(TimeSpan.FromMinutes(minutes), now);
+
+        // Kaydedilemeyen seans başlatılmaz.
+        if (TrySave(() => _repository.Add(session, now)))
+        {
+            _session = session;
+            Refresh();
+        }
     }
 
     private void PauseButton_Click(object sender, RoutedEventArgs e)
     {
-        _session?.Pause(DateTimeOffset.UtcNow);
-        UpdateScreen();
+        ChangeSession((session, now) => session.Pause(now));
+        Refresh();
     }
 
     private void ResumeButton_Click(object sender, RoutedEventArgs e)
     {
-        _session?.Resume(DateTimeOffset.UtcNow);
-        UpdateScreen();
+        ChangeSession((session, now) => session.Resume(now));
+        Refresh();
     }
 
-    private void EndButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
+    private void EndButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Kaydedilemezse seans ekranda kalır, düğmeye yeniden basılabilir.
+        if (ChangeSession((session, now) => session.End(now)))
+        {
+            ReturnToReady();
+        }
+    }
 
     private void NewSessionButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
 
     private void ReturnToReady()
     {
         _session = null;
+        Refresh();
+    }
+
+    /// <summary>Seansı değiştirir ve son durumunu kaydeder. Kaydedilemezse false döner.</summary>
+    private bool ChangeSession(Action<FocusSession, DateTimeOffset> change)
+    {
+        if (_session == null)
+        {
+            return false;
+        }
+
+        FocusSession session = _session;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        change(session, now);
+
+        return TrySave(() => _repository.Update(session, now));
+    }
+
+    private static bool TrySave(Action save)
+    {
+        try
+        {
+            save();
+            return true;
+        }
+        catch (SqliteException error)
+        {
+            MessageBox.Show(
+                "Son işlem kaydedilemedi. Uygulamayı şimdi kapatırsanız bu işlem kaybolur.\n\n" +
+                $"Neden: {error.Message}",
+                "myStats",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
+    /// <summary>Süresi dolan seansı bitirip kaydeder, ardından ekranı yeniler.</summary>
+    private void Refresh()
+    {
+        // EndedAt dolunca koşul bir daha sağlanmaz, bu yüzden bitiş yalnızca bir kez yazılır.
+        // Süre uygulama kapalıyken dolduysa da buradan geçer: End, bitişi sürenin dolduğu an olarak hesaplar.
+        if (_session is { EndedAt: null } && _session.IsFinished(DateTimeOffset.UtcNow))
+        {
+            ChangeSession((session, now) => session.End(now));
+        }
+
         UpdateScreen();
     }
 
