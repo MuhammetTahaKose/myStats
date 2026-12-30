@@ -62,6 +62,19 @@ public record FocusStatistics(
         return new FocusStatistics(today, days, average, hours, recent.Count);
     }
 
+    /// <summary>
+    /// Günlük süreyi ısı haritasının kademesine çevirir (binning): 0 hiç çalışılmadı,
+    /// 1 yarım saatten az, 2 bir saatten az, 3 iki saatten az, 4 iki saat ve üstü.
+    /// </summary>
+    public static int GetHeatLevel(TimeSpan worked) => worked.TotalMinutes switch
+    {
+        <= 0 => 0,
+        < 30 => 1,
+        < 60 => 2,
+        < 120 => 3,
+        _ => 4,
+    };
+
     public TimeSpan GetDay(DateOnly day) => Days.GetValueOrDefault(day);
 
     private TimeSpan GetWeek(DateOnly monday) =>

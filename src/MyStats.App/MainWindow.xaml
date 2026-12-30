@@ -463,8 +463,8 @@
             <Grid DataContext="{Binding Statistics.Page}">
                 <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="İstatistikler"
                               Visibility="{Binding HasSessions, Converter={StaticResource ShowIf}}">
-                    <StackPanel MaxWidth="920" Margin="16,24,16,8">
-                        <TextBlock Text="İstatistik" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,10" />
+                    <StackPanel MaxWidth="920" Margin="16,18,16,0">
+                        <TextBlock Text="İstatistik" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,4" />
 
                         <!-- Sütun sayısını ApplyLayout verir: darken kartlar alt alta dizilir. -->
                         <UniformGrid x:Name="StatisticsNumbers">
@@ -553,6 +553,54 @@
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
+
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <!-- Yanını ApplyLayout seçer: genişken solda, darken üstte. -->
+                                <StackPanel x:Name="HeatmapText" VerticalAlignment="Center">
+                                    <TextBlock Text="Son 26 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding WorkedDaysText}" FontSize="17" FontWeight="SemiBold" Margin="0,2,0,4" />
+                                    <WrapPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat0Brush}" />
+                                            <TextBlock Text="yok" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat1Brush}" />
+                                            <TextBlock Text="30 dk altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat2Brush}" />
+                                            <TextBlock Text="1 sa altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat3Brush}" />
+                                            <TextBlock Text="2 sa altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat4Brush}" />
+                                            <TextBlock Text="2 sa ve üstü" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <!-- Dar pencerede kareler orantılı küçülür. -->
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
+                                    <ItemsControl ItemsSource="{Binding HeatDays}" Focusable="False"
+                                                  AutomationProperties.Name="Isı haritası">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="7" Columns="26" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource HeatSquare}" ToolTip="{Binding Description}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Viewbox>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
 

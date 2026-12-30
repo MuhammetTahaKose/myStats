@@ -107,6 +107,21 @@ public class FocusStatisticsTests
         Assert.Equal(TimeSpan.FromMinutes(30), statistics.Hours[16]);
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 1)]
+    [InlineData(29.99, 1)]
+    [InlineData(30, 2)]
+    [InlineData(59.99, 2)]
+    [InlineData(60, 3)]
+    [InlineData(119.99, 3)]
+    [InlineData(120, 4)]
+    [InlineData(600, 4)]
+    public void HeatLevel_ChangesAtThresholds(double minutes, int level)
+    {
+        Assert.Equal(level, FocusStatistics.GetHeatLevel(TimeSpan.FromMinutes(minutes)));
+    }
+
     [Fact]
     public void FirstDay_IsMondayOf26WeeksIncludingThisOne()
     {
