@@ -2,6 +2,37 @@
 
 Sürüm numaraları [Semantic Versioning](https://semver.org/lang/tr/) kuralına uyar: `BÜYÜK.KÜÇÜK.YAMA`.
 
+## [0.4.0] - 2026-12-31
+
+Seanslar artık bir göreve bağlanabiliyor. Hazır süreler ve mola geldi.
+
+### Eklendi
+
+- Görevler ekranı: görev ekleme, düzenleme, silme, tamamlama ve geri alma
+- Tamamlanan görev büyüklüğüne göre XP verir: küçük 10, orta 25, büyük 60. Geri alınınca XP de geri alınır, yeniden tamamlamak ikinci kez XP vermez. Tamamlanmış görevi silmek XP'sini silmez.
+- Seanstan önce isteğe bağlı görev seçimi. Seans sürerken görevin adı görünür, özette tek tıkla tamamlanır.
+- Geçmiş, seansın hangi görev için yapıldığını yazar
+- Hazır süreler: 25, 50 ve 90 dakika. "Özel" ile 1 ile 180 dakika arası yazılır.
+- Seanstan sonra mola: çalışılan süre 50 dakikadan azsa 5, 90 dakikadan azsa 10, daha fazlaysa 15 dakika. Mola kaydedilmez ve XP vermez.
+- Geniş panonun sol üstünde bugünkü odak süresi ve biten görev sayısı
+
+### Düzeltildi
+
+- Erken bitirilen seans kaydedilemediğinde ekran "Odak" yazmaya devam ediyordu, artık "Kaydedilemedi" yazar
+- Ekran okuyucular geçmişteki satırları anlamsız bir adla okuyordu, artık süreyi, tarihi ve sonucu okur
+
+### Önceki sürümden geçiş
+
+- Seanslar, XP ve seri yerinde kalır, eski seanslar görevsiz görünür. Dosya güncellendikten sonra v0.3.0 ile açılamaz.
+
+### Bilinen sınırlar
+
+- Geçmişteki seanslar silinemez ve düzeltilemez, görevleri sonradan değiştirilemez.
+- Seçilen süre ve görev, uygulama kapanınca hatırlanmaz.
+- Uygulamanın içinde yedek alma yoktur.
+- Uygulamanın aynı anda iki kez açılması engellenmez.
+- Seans veya mola bitince ses veya bildirim gelmez.
+
 ## [0.3.0] - 2026-12-31
 
 Seanslar artık XP, seviye ve seri kazandırıyor. Dar pencere geniş bir panoya dönüştü.
