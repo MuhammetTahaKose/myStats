@@ -11,7 +11,7 @@ using MyStats.Domain;
 namespace MyStats.App;
 
 /// <summary>
-/// Sayaç ve geçmiş ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
+/// Ana pencere: sayaç ve geçmiş ekranları. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
 /// </summary>
 /// <remarks>
 /// Seans her değiştiğinde hemen kaydedilir, kapanış beklenmez: zorla kapatılan uygulamada kapanış kodu çalışmaz.
@@ -22,6 +22,13 @@ public partial class MainWindow : Window
     private const int MinMinutes = 1;
     private const int MaxMinutes = 180;
 
+    // Pencere bundan genişse geniş pano, darsa tek sütun görünür.
+    private const double WideLayoutMinWidth = 840;
+
+    private const int FadeMilliseconds = 250;
+    private const int ScreenChangeMilliseconds = 150;
+    private const double DimGlowOpacity = 0.5;
+
     // Süreyi saymaz, yalnızca ekranı saniyede 5 kez yeniler.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
@@ -30,6 +37,13 @@ public partial class MainWindow : Window
 
     // Listeye eleman eklenince ekrana haber verir, satır kendiliğinden belirir. En yeni seans baştadır.
     private readonly ObservableCollection<HistoryItem> _history;
+
+    private readonly FrameworkElement _navigationBar;
+
+    // Seans sürerken dikkat dağıtan parçalar gizlidir. null: ekran daha hiç çizilmedi.
+    private bool? _isFocusMode;
+
+    private double _progress;
 
     // Seans yoksa null olur, ekran "Hazır" durumundadır.
     private FocusSession? _session;
@@ -52,11 +66,54 @@ public partial class MainWindow : Window
         _history = new ObservableCollection<HistoryItem>(
             finishedSessions.Select(session => new HistoryItem(session)));
         HistoryList.ItemsSource = _history;
+
+        // Küçük ekranda pencere görünen alandan taşmasın.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        ApplyLayout(Width);
+
+        // Çubuk stilin içinde tanımlıdır, stil uygulanmadan bulunamaz.
+        Screens.ApplyTemplate();
+        _navigationBar = (FrameworkElement)Screens.Template.FindName("NavigationBar", Screens);
+
         _timer.Tick += Timer_Tick;
         MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
 
         // Süresi uygulama kapalıyken dolan seans burada biter, bu yüzden liste daha önce hazırlanır.
         Refresh();
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize.Width);
+
+    private void Screens_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Geçmiş listesinde satır seçmek de bu olayı üretir, o zaman ekran değişmemiştir.
+        // İlk seçim pencere kurulurken olur, o sırada çubuk henüz bulunmamıştır.
+        if (e.OriginalSource != Screens || _navigationBar == null)
+        {
+            return;
+        }
+
+        if (Screens.Template.FindName("PART_SelectedContentHost", Screens) is UIElement screen)
+        {
+            screen.BeginAnimation(OpacityProperty, null);
+            screen.Opacity = 0;
+            Motion.Animate(screen, OpacityProperty, to: 1, ScreenChangeMilliseconds);
+        }
+
+        UpdateScreen();
+    }
+
+    /// <summary>Halkayı ve yazıları pencere genişliğine göre boyutlandırır. Seansa dokunmaz.</summary>
+    private void ApplyLayout(double windowWidth)
+    {
+        bool isWide = windowWidth >= WideLayoutMinWidth;
+        double ringSize = isWide ? 300 : 240;
+
+        RingArea.Width = ringSize;
+        RingArea.Height = ringSize;
+        TimeText.FontSize = isWide ? 72 : 60;
+        DrawProgress(_progress);
     }
 
     private void Timer_Tick(object? sender, EventArgs e) => Refresh();
@@ -196,7 +253,7 @@ public partial class MainWindow : Window
 
         if (_session == null)
         {
-            StatusText.Text = "Hazır";
+            StatusText.Text = "";
             TimeText.Text = TryReadMinutes(out int minutes)
                 ? FormatTime(TimeSpan.FromMinutes(minutes))
                 : "--:--";
@@ -204,7 +261,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            StatusText.Text = isFinished ? "Seans tamamlandı" : isPaused ? "Duraklatıldı" : "Odaklanıyorsun";
+            StatusText.Text = isFinished ? "Tamamlandı" : isPaused ? "Duraklatıldı" : "Odak";
             TimeText.Text = FormatTime(_session.GetRemaining(now));
             DrawProgress(_session.GetProgress(now));
         }
@@ -219,8 +276,25 @@ public partial class MainWindow : Window
         ShowIf(EndButton, isRunning || isPaused);
         ShowIf(NewSessionButton, isFinished);
 
+        // Geçmiş ekranında çubuk hep durur, yoksa sayaca dönülecek bir yer kalmazdı.
+        SetFocusMode(isRunning && TimerScreen.IsSelected);
+
         // Seans çalışmıyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
         _timer.IsEnabled = isRunning;
+    }
+
+    /// <summary>Açıkken halka, süre ve düğmeler dışındaki her şey solar, parıltı güçlenir.</summary>
+    private void SetFocusMode(bool isOn)
+    {
+        // Bu metot saniyede 5 kez çağrılır, hareket yalnızca durum değişince başlar.
+        if (_isFocusMode == isOn)
+        {
+            return;
+        }
+
+        _isFocusMode = isOn;
+        Motion.FadeTo(_navigationBar, isVisible: !isOn, FadeMilliseconds);
+        Motion.Animate(Glow, OpacityProperty, to: isOn ? 1 : DimGlowOpacity, FadeMilliseconds);
     }
 
     private bool TryReadMinutes(out int minutes)
@@ -234,9 +308,12 @@ public partial class MainWindow : Window
 
     private void DrawProgress(double progress)
     {
+        // Pencere boyutu değişince halka aynı oranla yeniden çizilir.
+        _progress = progress;
+
         // Kesikli çizginin (dash) ilk parçası geçen süre kadardır, ardından halkadan uzun bir boşluk gelir.
         // WPF bu uzunlukları çizgi kalınlığının katı olarak ister.
-        double circumference = Math.PI * (ProgressRing.Width - ProgressRing.StrokeThickness);
+        double circumference = Math.PI * (RingArea.Width - ProgressRing.StrokeThickness);
         double fullLength = circumference / ProgressRing.StrokeThickness;
 
         ProgressRing.StrokeDashArray = new DoubleCollection { fullLength * progress, fullLength * 2 };

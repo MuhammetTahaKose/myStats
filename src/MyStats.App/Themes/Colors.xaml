@@ -14,9 +14,17 @@
     <SolidColorBrush x:Key="ErrorTextBrush" Color="#F0767A" />
 
     <!-- Vurgu rengi: kırmızı -->
-    <SolidColorBrush x:Key="AccentBrush" Color="#D32F35" />
+    <Color x:Key="AccentColor">#D32F35</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#B9272D" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF" />
+
+    <!-- Halkanın arkasındaki parıltı. Rengin ilk iki hanesi saydamlıktır: 42 yüzde 26, 00 görünmez. -->
+    <RadialGradientBrush x:Key="GlowBrush">
+        <GradientStop Offset="0" Color="#42D32F35" />
+        <GradientStop Offset="0.5" Color="#1AD32F35" />
+        <GradientStop Offset="1" Color="#00D32F35" />
+    </RadialGradientBrush>
 
     <!-- Halka, kutu ve düğmeler -->
     <SolidColorBrush x:Key="RingTrackBrush" Color="#26262C" />

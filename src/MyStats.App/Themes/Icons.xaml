@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Gezinme çubuğunun simgeleri. Resim dosyası değil, 20 x 20 birimlik alana çizilen çizgilerdir.
+         M: kalemi taşı, L, H, V: çizgi çek, A: yay çiz. Rengi ve kalınlığı kullanan yer verir. -->
+
+    <!-- Kronometre: gövde, üstteki düğme, ibre -->
+    <Geometry x:Key="TimerIcon">M 10,4 A 7,7 0 1 1 9.99,4 M 7.5,1 H 12.5 M 10,7.5 V 11 L 12.5,12.5</Geometry>
+
+    <!-- Geçmiş: başa dönen ok, ortasında saat ibreleri -->
+    <Geometry x:Key="HistoryIcon">M 3.2,6.5 A 7.5,7.5 0 1 1 2.5,10.5 M 2.6,2.8 V 6.8 H 6.6 M 10,6 V 10.3 L 13,12</Geometry>
+
+</ResourceDictionary>

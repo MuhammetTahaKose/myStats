@@ -5,6 +5,7 @@
     <!-- Aşağıdaki stiller renkleri adıyla kullanır, bu yüzden önce renk dosyası yüklenir. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Colors.xaml" />
+        <ResourceDictionary Source="Icons.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <!-- İki düğme türünün ortak yanları: boyut, yazı ve yuvarlak köşeli şekil -->
@@ -97,17 +98,21 @@
         </Setter>
     </Style>
 
-    <!-- Pencerenin üstündeki "Sayaç / Geçmiş" geçişi ve altında seçilen ekran -->
+    <!-- Üstte seçilen ekran, altta ekranlar arası gezinme çubuğu -->
     <Style x:Key="ScreenTabs" TargetType="TabControl">
+        <!-- Tab tuşu adsız bir durakta beklemesin, doğrudan içindekilere geçsin. -->
+        <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabControl">
                     <DockPanel>
-                        <Border DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,14" Padding="3"
-                                CornerRadius="9" BorderThickness="1"
+                        <!-- MainWindow.xaml.cs çubuğu bu adla bulur, seans sürerken soldurur. -->
+                        <Border x:Name="NavigationBar" DockPanel.Dock="Bottom"
+                                HorizontalAlignment="Center" Margin="0,8,0,16" Padding="5"
+                                CornerRadius="14" BorderThickness="1"
                                 Background="{StaticResource CardBrush}"
                                 BorderBrush="{StaticResource CardBorderBrush}">
-                            <!-- WPF sekme başlıklarını buraya dizer. -->
+                            <!-- WPF ekran başlıklarını buraya dizer. -->
                             <TabPanel IsItemsHost="True" />
                         </Border>
                         <!-- WPF seçili ekranı bu adla arar. Ad olmazsa ekran okuyucular içini göremez. -->
@@ -118,17 +123,24 @@
         </Setter>
     </Style>
 
+    <!-- Çubuktaki bir ekran: üstte simge (Tag), altta adı (Header) -->
     <Style x:Key="ScreenTab" TargetType="TabItem">
         <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Frame" Width="104" Height="30" CornerRadius="6"
+                    <Border x:Name="Frame" Width="92" Height="50" CornerRadius="10"
                             BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
-                        <ContentPresenter ContentSource="Header"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <StackPanel VerticalAlignment="Center">
+                            <Path Width="20" Height="20" HorizontalAlignment="Center"
+                                  Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                        </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsSelected" Value="True">
