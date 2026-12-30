@@ -2,7 +2,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Microsoft.Data.Sqlite;
 using MyStats.Data;
@@ -27,7 +29,18 @@ public partial class MainWindow : Window
 
     private const int FadeMilliseconds = 250;
     private const int ScreenChangeMilliseconds = 150;
+    private const int RewardMilliseconds = 600;
     private const double DimGlowOpacity = 0.5;
+
+    // Animasyon yalnızca dependency property'leri değiştirebilir, bu yüzden iki değer böyle tanımlanır.
+    // Değer her değiştiğinde yanındaki metot çalışır ve ekranı yeniler.
+    private static readonly DependencyProperty RingProgressProperty = DependencyProperty.Register(
+        "RingProgress", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (window, _) => ((MainWindow)window).DrawRing()));
+
+    private static readonly DependencyProperty ShownXpProperty = DependencyProperty.Register(
+        "ShownXp", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (window, _) => ((MainWindow)window).DrawGainedXp()));
 
     // Süreyi saymaz, yalnızca ekranı saniyede 5 kez yeniler.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
@@ -47,12 +60,14 @@ public partial class MainWindow : Window
     // Seans sürerken dikkat dağıtan parçalar gizlidir. null: ekran daha hiç çizilmedi.
     private bool? _isFocusMode;
 
-    private double _progress;
+    private bool _isWide;
+    private bool? _isGlowStrong;
     private XpSnapshot _xp;
     private DateOnly _shownDay;
 
-    // Seans yoksa null olur, ekran "Hazır" durumundadır.
+    // Ekranın durumu bu iki alandan çıkar. İkisi de null ise ekran hazırdır, aynı anda ikisi birden dolu olmaz.
     private FocusSession? _session;
+    private SessionSummary? _summary;
 
     /// <param name="repository">Seansların kaydedileceği yer.</param>
     /// <param name="finisher">Biten seansı XP'siyle birlikte kaydeden sınıf.</param>
@@ -123,11 +138,12 @@ public partial class MainWindow : Window
     private void ApplyLayout(double windowWidth)
     {
         bool isWide = windowWidth >= WideLayoutMinWidth;
+        _isWide = isWide;
         double ringSize = isWide ? 300 : 240;
 
         RingArea.Width = ringSize;
         RingArea.Height = ringSize;
-        TimeText.FontSize = isWide ? 72 : 60;
+        SetTimeFontSize();
 
         // Dar pencerede sütun küçültüldüğü için cümle bir boy büyük yazılır.
         NextStepText.FontSize = isWide ? 13 : 15;
@@ -149,8 +165,17 @@ public partial class MainWindow : Window
         StreakLine.HorizontalAlignment = isWide ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         StreakLine.Margin = new Thickness(0, isWide ? 12 : 0, 0, 0);
 
-        DrawProgress(_progress);
+        DrawRing();
     }
+
+    // Özetteki "1 sa 28 dk" yazısı "25:00"dan uzundur, halkaya sığması için küçülür.
+    private void SetTimeFontSize() => TimeText.FontSize = (_summary != null, _isWide) switch
+    {
+        (true, true) => 48,
+        (true, false) => 40,
+        (false, true) => 72,
+        (false, false) => 60,
+    };
 
     private void DayTimer_Tick(object? sender, EventArgs e)
     {
@@ -164,7 +189,7 @@ public partial class MainWindow : Window
     private void ShowStatus()
     {
         _shownDay = GetToday();
-        TimerBoard.DataContext = new PlayerStatus(_xp, _shownDay);
+        TimerBoard.DataContext = new PlayerStatus(_xp, _shownDay, _summary);
     }
 
     private static DateOnly GetToday() => LocalDay.Of(DateTimeOffset.UtcNow, TimeZoneInfo.Local);
@@ -210,19 +235,16 @@ public partial class MainWindow : Window
 
     private void EndButton_Click(object sender, RoutedEventArgs e)
     {
-        // Kaydedilemezse seans ekranda kalır, düğmeye yeniden basılabilir.
-        if (EndSession())
-        {
-            ReturnToReady();
-        }
+        EndSession();
+        UpdateScreen();
     }
 
-    private void NewSessionButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
-
-    private void ReturnToReady()
+    private void NewSessionButton_Click(object sender, RoutedEventArgs e)
     {
-        _session = null;
-        Refresh();
+        _summary = null;
+        Motion.Set(NewXpBar, RangeBase.ValueProperty, 0.0);
+        ShowStatus();
+        UpdateScreen();
     }
 
     /// <summary>Seansı değiştirir ve son durumunu verilen yolla kaydeder. Kaydedilemezse false döner.</summary>
@@ -243,24 +265,49 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Seansı bitirir, XP'siyle birlikte kaydeder ve geçmiş listesine ekler. Kaydedilemezse listeye eklemez, false döner.
+    /// Seansı bitirir, XP'siyle birlikte kaydeder, geçmişe ekler ve özetini gösterir.
+    /// Kaydedilemezse seans ekranda kalır, Bitir düğmesine yeniden basılabilir.
     /// </summary>
-    private bool EndSession()
+    private void EndSession()
     {
+        int totalXpBefore = _xp.TotalXp;
+
         if (_session == null || !ChangeSession((session, now) => session.End(now), FinishAndReadXp))
         {
-            return false;
+            return;
         }
 
-        // 1 dakikadan kısa çalışılan seans geçmişe girmez.
+        // 1 dakikadan kısa çalışılan seans geçmişe girmez ve özet göstermez, ekran başa döner.
         if (_session.BelongsInHistory)
         {
             _history.Insert(0, new HistoryItem(_session));
+            _summary = SessionSummary.Create(_session, totalXpBefore, _xp.TotalXp);
         }
 
+        _session = null;
         ShowStatus();
 
-        return true;
+        if (_summary != null)
+        {
+            PlaySummary(_summary);
+        }
+    }
+
+    /// <summary>Özetin hareketlerini bir kez başlatır. Animasyonlar kapalıysa son durum doğrudan görünür.</summary>
+    private void PlaySummary(SessionSummary summary)
+    {
+        Motion.Animate(this, RingProgressProperty, to: 1, FadeMilliseconds);
+        Motion.Animate(this, ShownXpProperty, to: summary.GainedXp, RewardMilliseconds, from: 0);
+        Motion.Animate(
+            NewXpBar, RangeBase.ValueProperty, to: summary.After.Ratio, RewardMilliseconds, from: summary.OldRatio);
+
+        // Önceki özetin sayısı aynıysa değer değişmez ve yazı kendiliğinden yenilenmez.
+        DrawGainedXp();
+
+        if (summary.IsLevelUp && Motion.IsEnabled)
+        {
+            ((Storyboard)Resources["LevelUpWave"]).Begin(this);
+        }
     }
 
     // Okuma hata verirse seans bitmemiş gibi ekranda kalır ve düğmeye yeniden basılabilir.
@@ -308,46 +355,58 @@ public partial class MainWindow : Window
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        // Aynı anda bu dört durumdan yalnızca biri doğrudur.
-        bool isReady = _session == null;
+        // Aynı anda bu beş durumdan yalnızca biri doğrudur. isFinished, süresi dolan seans kaydedilemezse görülür.
+        bool isSummary = _summary != null;
+        bool isReady = _session == null && !isSummary;
         bool isFinished = _session != null && _session.IsFinished(now);
         bool isPaused = _session != null && !isFinished && _session.IsPaused;
         bool isRunning = _session != null && !isFinished && !isPaused;
 
-        if (_session == null)
+        if (_summary != null)
+        {
+            // Halkayı PlaySummary doldurur, burada dokunulmaz.
+            StatusText.Text = _summary.IsCompleted ? "Tamamlandı" : "Erken bitti";
+            TimeText.Text = DurationText.Format(_summary.Worked);
+        }
+        else if (_session == null)
         {
             StatusText.Text = "";
             TimeText.Text = TryReadMinutes(out int minutes)
                 ? FormatTime(TimeSpan.FromMinutes(minutes))
                 : "--:--";
-            DrawProgress(0);
+            Motion.Set(this, RingProgressProperty, 0.0);
         }
         else
         {
-            StatusText.Text = isFinished ? "Tamamlandı" : isPaused ? "Duraklatıldı" : "Odak";
+            StatusText.Text = isFinished ? "Kaydedilemedi" : isPaused ? "Duraklatıldı" : "Odak";
             TimeText.Text = FormatTime(_session.GetRemaining(now));
-            DrawProgress(_session.GetProgress(now));
+            Motion.Set(this, RingProgressProperty, _session.GetProgress(now));
         }
+
+        SetTimeFontSize();
 
         RingArea.Opacity = isPaused ? 0.5 : 1;
 
         // Hidden yeri korur, Collapsed yeri de bırakır.
+        SessionPanel.Visibility = isSummary ? Visibility.Hidden : Visibility.Visible;
+        SummaryPanel.Visibility = isSummary ? Visibility.Visible : Visibility.Hidden;
+        ShowIf(LevelUpLine, _summary is { IsLevelUp: true });
         DurationPanel.Visibility = isReady ? Visibility.Visible : Visibility.Hidden;
         ShowIf(StartButton, isReady);
         ShowIf(PauseButton, isRunning);
         ShowIf(ResumeButton, isPaused);
-        ShowIf(EndButton, isRunning || isPaused);
-        ShowIf(NewSessionButton, isFinished);
+        ShowIf(EndButton, _session != null);
         ShowIf(NextStepText, isReady);
 
         // Geçmiş ekranında çubuk hep durur, yoksa sayaca dönülecek bir yer kalmazdı.
         SetFocusMode(isRunning && TimerScreen.IsSelected);
+        SetGlow(isStrong: isRunning || isSummary);
 
         // Seans çalışmıyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
         _timer.IsEnabled = isRunning;
     }
 
-    /// <summary>Açıkken halka, süre ve düğmeler dışındaki her şey solar, parıltı güçlenir.</summary>
+    /// <summary>Açıkken halka, süre ve düğmeler dışındaki her şey solar.</summary>
     private void SetFocusMode(bool isOn)
     {
         // Bu metot saniyede 5 kez çağrılır, hareket yalnızca durum değişince başlar.
@@ -359,7 +418,17 @@ public partial class MainWindow : Window
         _isFocusMode = isOn;
         Motion.FadeTo(_navigationBar, isVisible: !isOn, FadeMilliseconds);
         Motion.FadeTo(StatusPanel, isVisible: !isOn, FadeMilliseconds);
-        Motion.Animate(Glow, OpacityProperty, to: isOn ? 1 : DimGlowOpacity, FadeMilliseconds);
+    }
+
+    private void SetGlow(bool isStrong)
+    {
+        if (_isGlowStrong == isStrong)
+        {
+            return;
+        }
+
+        _isGlowStrong = isStrong;
+        Motion.Animate(Glow, OpacityProperty, to: isStrong ? 1 : DimGlowOpacity, FadeMilliseconds);
     }
 
     private bool TryReadMinutes(out int minutes)
@@ -371,10 +440,15 @@ public partial class MainWindow : Window
         return isNumber && minutes >= MinMinutes && minutes <= MaxMinutes;
     }
 
-    private void DrawProgress(double progress)
+    private void DrawGainedXp()
     {
-        // Pencere boyutu değişince halka aynı oranla yeniden çizilir.
-        _progress = progress;
+        int xp = (int)Math.Round((double)GetValue(ShownXpProperty));
+        GainedXpText.Text = xp == 0 ? "0 XP" : $"+{xp} XP";
+    }
+
+    private void DrawRing()
+    {
+        double progress = (double)GetValue(RingProgressProperty);
 
         // Kesikli çizginin (dash) ilk parçası geçen süre kadardır, ardından halkadan uzun bir boşluk gelir.
         // WPF bu uzunlukları çizgi kalınlığının katı olarak ister.

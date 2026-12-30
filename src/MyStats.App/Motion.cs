@@ -10,22 +10,32 @@ public static class Motion
 {
     private static readonly IEasingFunction EaseOut = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-    /// <summary>Bir özelliği şu anki değerinden verilen değere götürür.</summary>
+    /// <summary>Windows'un "animasyon efektleri" ayarı açık mı?</summary>
+    public static bool IsEnabled => SystemParameters.ClientAreaAnimation;
+
+    /// <summary>Bir özelliği verilen değere götürür.</summary>
     /// <param name="property">Sayı tutan bir özellik, örneğin UIElement.OpacityProperty.</param>
-    public static void Animate(UIElement element, DependencyProperty property, double to, int milliseconds)
+    /// <param name="from">Başlangıç değeri. Verilmezse özelliğin o anki değerinden başlar.</param>
+    public static void Animate(UIElement element, DependencyProperty property, double to, int milliseconds, double? from = null)
     {
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!IsEnabled)
         {
-            // Süren animasyon, özelliğe yazılan değeri örter. Önce o kaldırılır.
-            element.BeginAnimation(property, null);
-            element.SetValue(property, to);
+            Set(element, property, to);
             return;
         }
 
         element.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds))
         {
+            From = from,
             EasingFunction = EaseOut,
         });
+    }
+
+    /// <summary>Özelliği hareketsiz değiştirir. Biten animasyon da yazılan değeri örter, önce o kaldırılır.</summary>
+    public static void Set(UIElement element, DependencyProperty property, object value)
+    {
+        element.BeginAnimation(property, null);
+        element.SetValue(property, value);
     }
 
     /// <summary>
@@ -35,12 +45,10 @@ public static class Motion
     {
         double opacity = isVisible ? 1 : 0;
 
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!IsEnabled)
         {
-            element.BeginAnimation(UIElement.OpacityProperty, null);
-            element.BeginAnimation(UIElement.VisibilityProperty, null);
-            element.Opacity = opacity;
-            element.Visibility = isVisible ? Visibility.Visible : Visibility.Hidden;
+            Set(element, UIElement.OpacityProperty, opacity);
+            Set(element, UIElement.VisibilityProperty, isVisible ? Visibility.Visible : Visibility.Hidden);
             return;
         }
 
