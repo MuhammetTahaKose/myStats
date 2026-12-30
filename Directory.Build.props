@@ -2,7 +2,7 @@
 
   <!-- Bu dosyayı alt klasörlerdeki bütün projeler kendiliğinden okur. -->
   <PropertyGroup>
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
   </PropertyGroup>
 
   <!-- Hata ayıklama bilgisi (.pdb), derlenen bilgisayardaki klasör yolunu dosyaların içine yazar. -->
