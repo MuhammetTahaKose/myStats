@@ -9,7 +9,7 @@ public class MainViewModel
     private readonly FocusSessionRepository _sessions;
 
     /// <param name="database">Hazırlanmış (Prepare) veritabanı.</param>
-    public MainViewModel(Database database, TimeProvider clock, IDialogs dialogs)
+    public MainViewModel(Database database, TimeProvider clock, IDialogs dialogs, IAutoStart autoStart)
     {
         _sessions = new FocusSessionRepository(database);
         TaskRepository tasks = new(database);
@@ -24,7 +24,7 @@ public class MainViewModel
         Statistics = new StatisticsViewModel(new StatisticsReader(_sessions, clock.LocalTimeZone), clock);
         Tasks = new TasksViewModel(tasks, completer, progress, guard, dialogs, clock);
 
-        Settings = new SettingsViewModel(SettingsStore, guard);
+        Settings = new SettingsViewModel(SettingsStore, guard, dialogs, autoStart);
 
         // Görevler ekranında yapılan değişiklik, sayaçtaki seçiciye ve özete de yansır.
         Tasks.Changed += Timer.ReloadTasks;
