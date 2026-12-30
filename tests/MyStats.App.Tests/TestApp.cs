@@ -27,12 +27,32 @@ public sealed class FakeDialogs : IDialogs
 
     public bool Answer { get; set; } = true;
 
+    /// <summary>Dosya penceresinde seçilecek yol. null: vazgeçildi.</summary>
+    public string? ChosenPath { get; set; }
+
+    /// <summary>Dosya penceresi açıkken olacak iş.</summary>
+    public Action? WhileChoosing { get; set; }
+
+    public string? SuggestedName { get; private set; }
+
     public void ShowError(string message) => Errors.Add(message);
 
     public bool Confirm(string question)
     {
         Questions.Add(question);
         return Answer;
+    }
+
+    public string? ChooseBackupTarget(string suggestedName)
+    {
+        SuggestedName = suggestedName;
+        return ChooseBackup();
+    }
+
+    public string? ChooseBackup()
+    {
+        WhileChoosing?.Invoke();
+        return ChosenPath;
     }
 }
 
@@ -66,6 +86,9 @@ public sealed class TestApp : IDisposable
         Database.Prepare();
         Main = Open();
     }
+
+    /// <summary>Geçici klasördeki bir dosyanın yolu.</summary>
+    public string PathOf(string name) => Path.Combine(_folder, name);
 
     public FakeClock Clock { get; } = new(new DateTimeOffset(2026, 1, 1, 14, 0, 0, TimeSpan.Zero));
 
