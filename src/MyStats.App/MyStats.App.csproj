@@ -16,6 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\MyStats.Data\MyStats.Data.csproj" />
     <ProjectReference Include="..\MyStats.Domain\MyStats.Domain.csproj" />
   </ItemGroup>
 
