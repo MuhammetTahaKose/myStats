@@ -2,7 +2,7 @@
 
 Odak seanslarını XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
-Proje yolun başında. v0.2.0 bir odak sayacı ve biten seansların geçmişini içeriyor, XP ve seri sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+Proje yolun başında. v0.3.0 bir odak sayacı, biten seansların geçmişini, XP, seviye ve seriyi içeriyor. Görevler ve istatistikler sonraki sürümlerde gelecek. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
 
 ## İndir ve çalıştır
 
@@ -10,6 +10,14 @@ Proje yolun başında. v0.2.0 bir odak sayacı ve biten seansların geçmişini 
 2. Dosyayı aç. Kurulum yoktur, .NET kurman da gerekmez. 64 bit Windows 11 gerekir.
 
 Dosya dijital imzalı olmadığı için Windows ilk açılışta "bilinmeyen yayıncı" uyarısı gösterebilir.
+
+## XP, seviye ve seri
+
+- **XP:** Çalışılan her tam dakika 3 XP verir, duraklamalar sayılmaz. 10 dakikadan kısa çalışma XP vermez. Erken bitirilen seans da dakikası kadar XP verir.
+- **Seviye:** N. seviyeye ulaşmak için toplam 25 x N x (N - 1) XP gerekir: 2. seviye 50, 5. seviye 500, 10. seviye 2.250 XP. Kaçan gün XP'yi ve seviyeyi düşürmez.
+- **Seri:** En az bir seansın XP verdiği günler sayılır. Günün XP veren ilk seansı ayrıca 10 XP getirir.
+- **Dinlenme günü:** Pazartesiden pazara her haftanın ilk kaçan günü seriyi korur ama sayıyı artırmaz. Aynı hafta ikinci kaçan gün seriyi bitirir.
+- Seans, gece yarısını geçse bile başladığı güne yazılır.
 
 ## Verilerin nerede duruyor
 
@@ -22,6 +30,7 @@ Seansların yalnızca kendi bilgisayarında, şu dosyada durur:
 Klasörü açmak için `%LOCALAPPDATA%\myStats` yazısını Dosya Gezgini'nin adres çubuğuna yapıştır.
 
 - Veri `.exe` dosyasından ayrıdır. `.exe` dosyasını silmek, taşımak veya yeni sürümle değiştirmek seanslarını silmez.
+- Yeni sürüm eski dosyayı ilk açılışta günceller, seansların yerinde kalır. Güncellenen dosya daha eski bir sürümle açılmaz.
 - Yedek almak için uygulamayı kapat ve `mystats.db` dosyasını başka bir yere kopyala.
 - Kod `dotnet run` ile çalıştırılınca veri ayrı bir klasöre, `%LOCALAPPDATA%\myStats-dev` içine yazılır. Denemeler böylece gerçek seanslara karışmaz.
 
