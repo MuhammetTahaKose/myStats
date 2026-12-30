@@ -25,8 +25,12 @@ public class TimerViewModel : ObservableObject
     private readonly SaveGuard _guard;
     private readonly TimeProvider _clock;
 
-    // Ekranın durumu bununla Summary'den çıkar. İkisi de null ise ekran hazırdır, aynı anda ikisi birden dolu olmaz.
+    // Ekranın durumu bu ikisinden ve Summary'den çıkar. Üçü de null ise ekran hazırdır, aynı anda en çok biri doludur.
     private FocusSession? _session;
+    private Break? _break;
+
+    // Mola kendiliğinden bittiyse hazır ekranı bunu yazar.
+    private bool _isBreakOver;
 
     private DateOnly _shownDay;
 
@@ -53,6 +57,8 @@ public class TimerViewModel : ObservableObject
         ResumeCommand = new RelayCommand(Resume);
         EndCommand = new RelayCommand(End);
         NewSessionCommand = new RelayCommand(StartOver);
+        StartBreakCommand = new RelayCommand(StartBreak);
+        EndBreakCommand = new RelayCommand(EndBreak);
         ToggleTaskCommand = new RelayCommand(ToggleTask);
 
         // Önceki açılıştan yarım kalan seans, yoksa null.
@@ -77,6 +83,11 @@ public class TimerViewModel : ObservableObject
 
     public ICommand NewSessionCommand { get; }
 
+    /// <summary>Özetten molaya geçer.</summary>
+    public ICommand StartBreakCommand { get; }
+
+    public ICommand EndBreakCommand { get; }
+
     /// <summary>Özetteki görevi tamamlar, tamamlanmışsa geri alır.</summary>
     public ICommand ToggleTaskCommand { get; }
 
@@ -91,6 +102,7 @@ public class TimerViewModel : ObservableObject
                 Notify(nameof(IsRunning));
                 Notify(nameof(IsPaused));
                 Notify(nameof(IsSummary));
+                Notify(nameof(IsOnBreak));
                 Notify(nameof(HasSession));
             }
         }
@@ -103,6 +115,8 @@ public class TimerViewModel : ObservableObject
     public bool IsPaused => State == TimerState.Paused;
 
     public bool IsSummary => State == TimerState.Summary;
+
+    public bool IsOnBreak => State == TimerState.Break;
 
     /// <summary>Bitirilebilecek bir seans var mı?</summary>
     public bool HasSession => State is TimerState.Running or TimerState.Paused or TimerState.SaveFailed;
@@ -175,7 +189,21 @@ public class TimerViewModel : ObservableObject
     public PlayerStatus Status { get; private set => Set(ref field, value); }
 
     /// <summary>Biten seansın sonucu, özet gösterilmiyorsa null.</summary>
-    public SessionSummary? Summary { get; private set => Set(ref field, value); }
+    public SessionSummary? Summary
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value))
+            {
+                Notify(nameof(BreakText));
+            }
+        }
+    }
+
+    /// <summary>Mola düğmesinin yazısı, örneğin "5 dk mola".</summary>
+    public string BreakText =>
+        Summary == null ? "" : $"{DurationText.Format(Break.GetSuggestedDuration(Summary.Worked))} mola";
 
     private DateTimeOffset Now => _clock.GetUtcNow();
 
@@ -191,6 +219,11 @@ public class TimerViewModel : ObservableObject
         if (_session is { EndedAt: null } && _session.IsFinished(Now))
         {
             EndSession();
+        }
+        else if (_break?.IsFinished(Now) == true)
+        {
+            _break = null;
+            _isBreakOver = true;
         }
 
         Update();
@@ -287,6 +320,7 @@ public class TimerViewModel : ObservableObject
         if (_guard.Try(() => _repository.Add(session, now)))
         {
             _session = session;
+            _isBreakOver = false;
             SessionTaskTitle = session.TaskId == null ? "" : SelectedTask.Title;
             Update();
         }
@@ -312,6 +346,24 @@ public class TimerViewModel : ObservableObject
         Update();
     }
 
+    private void StartBreak()
+    {
+        if (Summary == null)
+        {
+            return;
+        }
+
+        _break = new Break(Break.GetSuggestedDuration(Summary.Worked), Now);
+        StartOver();
+    }
+
+    private void EndBreak()
+    {
+        _break = null;
+        Update();
+    }
+
+    /// <summary>Özeti kapatır.</summary>
     private void StartOver()
     {
         Summary = null;
@@ -391,7 +443,8 @@ public class TimerViewModel : ObservableObject
             TimerState.Paused => "Duraklatıldı",
             TimerState.SaveFailed => "Kaydedilemedi",
             TimerState.Summary => Summary!.IsCompleted ? "Tamamlandı" : "Erken bitti",
-            _ => "",
+            TimerState.Break => "Mola",
+            _ => _isBreakOver ? "Mola bitti" : "",
         };
 
         if (Summary != null)
@@ -403,6 +456,11 @@ public class TimerViewModel : ObservableObject
         {
             TimeText = FormatTime(_session.GetRemaining(now));
             RingProgress = _session.GetProgress(now);
+        }
+        else if (_break != null)
+        {
+            TimeText = FormatTime(_break.GetRemaining(now));
+            RingProgress = _break.GetProgress(now);
         }
         else
         {
@@ -416,6 +474,11 @@ public class TimerViewModel : ObservableObject
         if (Summary != null)
         {
             return TimerState.Summary;
+        }
+
+        if (_break != null)
+        {
+            return TimerState.Break;
         }
 
         if (_session == null)

@@ -15,4 +15,7 @@ public enum TimerState
 
     /// <summary>Biten seansın özeti gösteriliyor.</summary>
     Summary,
+
+    /// <summary>Mola sürüyor.</summary>
+    Break,
 }
