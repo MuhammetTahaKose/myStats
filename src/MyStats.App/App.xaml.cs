@@ -1,11 +1,10 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using MyStats.Data;
-using MyStats.Domain;
 
 namespace MyStats.App;
 
-/// <summary>Uygulamanın başlangıcı: veritabanını hazırlar, kayıtlı seansları okur, pencereyi açar.</summary>
+/// <summary>Uygulamanın başlangıcı: veritabanını hazırlar, view model'leri kurar, pencereyi açar.</summary>
 public partial class App : Application
 {
     // Geliştirirken yapılan denemeler gerçek seanslara karışmasın diye klasörler ayrıdır.
@@ -26,23 +25,18 @@ public partial class App : Application
             DataFolderName,
             "mystats.db");
 
-        Database database = new(databasePath);
-        FocusSessionRepository repository = new(database);
-        XpRepository xpRepository = new(database);
-        SessionFinisher finisher = new(database, TimeZoneInfo.Local);
-        FocusSession? activeSession;
-        IReadOnlyList<FocusSession> finishedSessions;
-        XpSnapshot xp;
+        // Bilgisayarın saati. Testler view model'lere bunun yerine sahte bir saat verir.
+        TimeProvider clock = TimeProvider.System;
+        MainViewModel viewModel;
 
         try
         {
+            Database database = new(databasePath);
             database.Prepare();
 
             // v0.2.0 ile biten seansların XP'si yoktur, burada bir kez tamamlanır.
-            finisher.AwardMissing(DateTimeOffset.UtcNow);
-            activeSession = repository.GetActive();
-            finishedSessions = repository.GetFinished();
-            xp = xpRepository.GetSnapshot();
+            new SessionFinisher(database, clock.LocalTimeZone).AwardMissing(clock.GetUtcNow());
+            viewModel = new MainViewModel(database, clock, ShowSaveError);
         }
         catch (Exception error)
         {
@@ -58,7 +52,10 @@ public partial class App : Application
             return;
         }
 
-        // Pencere, ihtiyacı olan nesneleri kendisi oluşturmaz, buradan alır (dependency injection).
-        new MainWindow(repository, finisher, xpRepository, activeSession, finishedSessions, xp).Show();
+        // Pencere, ihtiyacı olan nesneyi kendisi oluşturmaz, buradan alır (dependency injection).
+        new MainWindow(viewModel).Show();
     }
+
+    private static void ShowSaveError(string message) =>
+        MessageBox.Show(message, "myStats", MessageBoxButton.OK, MessageBoxImage.Warning);
 }
