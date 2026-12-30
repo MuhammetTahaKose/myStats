@@ -30,4 +30,13 @@ public static class XpRules
 
         return fullMinutes * FocusXpPerMinute;
     }
+
+    /// <summary>Verilen XP'yi tek seansta kazandıran en kısa çalışma, dakika olarak.</summary>
+    public static int GetMinutesForXp(int xp)
+    {
+        // Yukarı yuvarlanır: 280 XP için 93 dakika yetmez, 94 gerekir.
+        int minutes = (xp + FocusXpPerMinute - 1) / FocusXpPerMinute;
+
+        return Math.Max(minutes, (int)MinWorkedForXp.TotalMinutes);
+    }
 }

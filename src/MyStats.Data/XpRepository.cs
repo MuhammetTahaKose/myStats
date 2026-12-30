@@ -21,6 +21,38 @@ public class XpRepository(Database database)
         return ReadInt(command);
     }
 
+    /// <summary>En az bir seansın XP verdiği yerel günler, eskiden yeniye. Seri bu listeden hesaplanır.</summary>
+    public IReadOnlyList<DateOnly> GetWorkedDays()
+    {
+        // HAVING, gruplar toplandıktan sonra eler: XP'si tamamen geri alınan gün listeye girmez.
+        const string sql =
+            """
+            SELECT day
+            FROM xp_events
+            WHERE source_type = $sourceType AND deleted_at IS NULL
+            GROUP BY day
+            HAVING SUM(amount) > 0
+            ORDER BY day
+            """;
+
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$sourceType", XpSource.FocusSessionType);
+
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<DateOnly> days = [];
+
+        while (reader.Read())
+        {
+            days.Add(SqlText.ToDay(reader.GetString(0)));
+        }
+
+        return days;
+    }
+
+    public XpSnapshot GetSnapshot() => new(GetTotal(), GetWorkedDays());
+
     /// <summary>
     /// Kaynağın o günkü net XP'sini verilen değere getirir. Yalnızca eksik kalan fark eklenir:
     /// aynı çağrı tekrarlanınca hiçbir şey yazılmaz (idempotency), 0 verilince ödül geri alınır.

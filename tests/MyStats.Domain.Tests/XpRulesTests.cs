@@ -35,6 +35,21 @@ public class XpRulesTests
         Assert.Equal(expectedXp, XpRules.GetFocusXp(new TimeSpan(0, minutes, seconds)));
     }
 
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(30, 10)]
+    [InlineData(31, 11)]
+    [InlineData(50, 17)]
+    [InlineData(280, 94)]
+    public void MinutesForXp_IsTheShortestSessionThatIsEnough(int xp, int expectedMinutes)
+    {
+        int minutes = XpRules.GetMinutesForXp(xp);
+
+        Assert.Equal(expectedMinutes, minutes);
+        Assert.True(XpRules.GetFocusXp(TimeSpan.FromMinutes(minutes)) >= xp);
+        Assert.True(XpRules.GetFocusXp(TimeSpan.FromMinutes(minutes - 1)) < xp);
+    }
+
     [Fact]
     public void SessionEndedEarly_GivesXpForWorkedTimeWithoutPauses()
     {
