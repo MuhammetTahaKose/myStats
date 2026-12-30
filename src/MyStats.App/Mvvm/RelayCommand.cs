@@ -13,3 +13,15 @@ public class RelayCommand(Action execute) : ICommand
 
     public void Execute(object? parameter) => execute();
 }
+
+/// <summary>
+/// Hangi satır için basıldığını da alan komut. Satırdaki düğme kendi satırını gönderir: CommandParameter="{Binding}"
+/// </summary>
+public class RelayCommand<T>(Action<T> execute) : ICommand
+{
+    public event EventHandler? CanExecuteChanged { add { } remove { } }
+
+    public bool CanExecute(object? parameter) => true;
+
+    public void Execute(object? parameter) => execute((T)parameter!);
+}
