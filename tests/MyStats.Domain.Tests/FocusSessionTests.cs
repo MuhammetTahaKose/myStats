@@ -16,6 +16,12 @@ public class FocusSessionTests
     }
 
     [Fact]
+    public void NewSessions_HaveDifferentIds()
+    {
+        Assert.NotEqual(CreateSession().Id, CreateSession().Id);
+    }
+
+    [Fact]
     public void RunningSession_RemainingDecreasesWithTime()
     {
         FocusSession session = CreateSession();
@@ -239,6 +245,8 @@ public class FocusSessionTests
 
         FocusSession restored = RestoreCopy(original);
 
+        Assert.Equal(original.Id, restored.Id);
+
         // 20 dakika geçti, 5 dakikası duraklamaydı: 15 dakika çalışıldı.
         Assert.False(restored.IsPaused);
         Assert.Equal(TimeSpan.FromMinutes(10), restored.GetRemaining(At(20)));
@@ -297,6 +305,7 @@ public class FocusSessionTests
     {
         // ThrowsAny, ArgumentException'dan türeyen ArgumentOutOfRangeException'ı da kabul eder.
         Assert.ThrowsAny<ArgumentException>(() => FocusSession.Restore(
+            Guid.NewGuid(),
             TimeSpan.FromMinutes(duration),
             Start,
             TimeSpan.FromMinutes(totalPaused),
@@ -306,7 +315,7 @@ public class FocusSessionTests
 
     // Kaydedip geri okumayı taklit eder: yeni nesne yalnızca eskisinin değerlerinden kurulur.
     private static FocusSession RestoreCopy(FocusSession session) => FocusSession.Restore(
-        session.Duration, session.StartedAt, session.TotalPaused, session.PausedAt, session.EndedAt);
+        session.Id, session.Duration, session.StartedAt, session.TotalPaused, session.PausedAt, session.EndedAt);
 
     private static FocusSession CreateSession() => new(TimeSpan.FromMinutes(25), Start);
 

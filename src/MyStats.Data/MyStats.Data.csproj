@@ -10,6 +10,11 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
 
+  <!-- Bağımlılık tek yönlüdür: Domain bu projeyi tanımaz. -->
+  <ItemGroup>
+    <ProjectReference Include="..\MyStats.Domain\MyStats.Domain.csproj" />
+  </ItemGroup>
+
   <!-- SQL dosyaları derlenen .dll'in içine gömülür, uygulamanın yanında ayrı dosya taşınmaz. -->
   <ItemGroup>
     <EmbeddedResource Include="Migrations\*.sql" LogicalName="%(Filename)%(Extension)" />
