@@ -105,6 +105,131 @@ public class FocusSessionTests
             () => new FocusSession(TimeSpan.FromMinutes(minutes), Start));
     }
 
+    [Fact]
+    public void SessionEndedEarly_WorkedTimeExcludesPauses()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(5));
+        session.Resume(At(10));
+        session.End(At(17));
+
+        // 17 dakika geçti, 5 dakikası duraklamaydı.
+        Assert.Equal(At(17), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(12), session.GetWorked(At(17)));
+        Assert.Equal(TimeSpan.FromMinutes(12), session.GetWorked(At(60)));
+    }
+
+    [Fact]
+    public void ExpiredSession_EndsWhenTimeRanOutNotWhenNoticed()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(5));
+        session.Resume(At(10));
+        session.End(At(90));
+
+        // 25 dakika çalışma + 5 dakika duraklama: süre 30. dakikada doldu.
+        Assert.Equal(At(30), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(25), session.GetWorked(At(90)));
+    }
+
+    [Fact]
+    public void SessionEndedWhilePaused_LastPauseIsNotCountedAsWork()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+        session.End(At(15));
+
+        Assert.False(session.IsPaused);
+        Assert.Equal(At(15), session.EndedAt);
+        Assert.Equal(TimeSpan.FromMinutes(5), session.TotalPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), session.GetWorked(At(15)));
+    }
+
+    [Fact]
+    public void EndedSession_DoesNotChangeAnymore()
+    {
+        FocusSession session = CreateSession();
+
+        session.End(At(10));
+        session.End(At(12));
+        session.Pause(At(13));
+        session.Resume(At(14));
+
+        Assert.Equal(At(10), session.EndedAt);
+        Assert.False(session.IsPaused);
+        Assert.Equal(TimeSpan.Zero, session.TotalPaused);
+    }
+
+    [Fact]
+    public void ExpiredSession_CannotBePaused()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(30));
+
+        Assert.False(session.IsPaused);
+    }
+
+    [Theory]
+    [InlineData(59, false)]
+    [InlineData(60, true)]
+    public void EndedSession_BelongsInHistoryFromOneMinute(int seconds, bool expected)
+    {
+        FocusSession session = CreateSession();
+
+        session.End(Start.AddSeconds(seconds));
+
+        Assert.Equal(expected, session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void ShortWorkWithLongPause_DoesNotBelongInHistory()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(Start.AddSeconds(30));
+        session.End(At(20));
+
+        Assert.False(session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void UnendedSession_DoesNotBelongInHistory()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+
+        Assert.False(session.BelongsInHistory);
+    }
+
+    [Fact]
+    public void ClockMovedBack_WorkedTimeIsNotNegative()
+    {
+        FocusSession session = CreateSession();
+
+        Assert.Equal(TimeSpan.Zero, session.GetWorked(At(-10)));
+
+        session.End(At(-10));
+
+        Assert.Equal(Start, session.EndedAt);
+    }
+
+    [Fact]
+    public void ClockMovedBackWhilePaused_KeepsWorkedTime()
+    {
+        FocusSession session = CreateSession();
+
+        session.Pause(At(10));
+        session.End(At(5));
+
+        Assert.Equal(TimeSpan.Zero, session.TotalPaused);
+        Assert.Equal(TimeSpan.FromMinutes(10), session.GetWorked(At(5)));
+    }
+
     private static FocusSession CreateSession() => new(TimeSpan.FromMinutes(25), Start);
 
     private static DateTimeOffset At(int minutes) => Start.AddMinutes(minutes);
