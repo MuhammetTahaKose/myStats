@@ -2,7 +2,7 @@
 
 Odak seanslarını ve görevleri XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
-Proje yolun başında. v0.5.0 bir odak sayacı, görevler, mola, istatistikler, biten seansların geçmişi, XP, seviye ve seri içeriyor. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
+Proje yolun başında. v0.6.0 bir odak sayacı, görevler, mola, istatistikler, biten seansların geçmişi, XP, seviye ve seri içeriyor. Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
 
 ## İndir ve çalıştır
 
@@ -33,6 +33,13 @@ Mola, çalışılan süre 50 dakikadan azsa 5, 90 dakikadan azsa 10, daha fazlay
 - **Bu hafta:** Pazartesiden bugüne çalışılan süre ve günlere dağılımı
 - **Ortalama seans ve en verimli saat:** Son 4 haftaya bakar. En verimli saat, en çok dakika çalışılan saattir.
 - **Isı haritası:** Son 26 haftanın her günü bir karedir, çalışma arttıkça kare açılır.
+
+## Pencere kapalıyken
+
+- **Sistem tepsisi:** Seans veya mola varken pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder. Windows 11 yeni simgeleri oktaki gizli bölüme koyar, oradan görev çubuğuna sürüklenebilir.
+- **Küçük sayaç:** Seans sürerken başka bir programa geçince ekranın üstünde görünür. Sürüklenir, üstüne gelince düğmeleri çıkar, çift tıklayınca pencere açılır.
+- **Kısayol:** Ctrl+Alt+F9 her programdayken seansı başlatır, duraklatır veya sürdürür.
+- **Bildirim:** Süre dolunca pencere önde değilse Windows bildirimi çıkar.
 
 ## Verilerin nerede duruyor
 

@@ -196,3 +196,27 @@ kalan     = süre - çalışılan
 **`ItemsControl` ve kalıp (template):** Liste verilir, her öğe için aynı kalıp çizilir. Çubuk grafik de ısı haritası da böyle çizildi, grafik paketi kullanılmadı.
 
 **`UniformGrid` ve sıra numarası:** Izgara satır satır dolar. Haftaların sütun olması için gün sırası `gün x 26 + hafta` olarak dizilir. İki boyutlu dizinin tek boyutlu belleğe serilmesiyle aynı hesaptır.
+
+## v0.6.0: Windows
+
+### Süreçler
+
+**Mutex:** Aynı anda tek sahibi olabilen kilit. Adlı olanı işletim sisteminde durur, bu yüzden iki ayrı program aynı kilidi görebilir. Uygulama açılırken "ilk ben miyim" sorusunu bununla sorar.
+
+**Süreçler arası haberleşme (inter-process communication):** İkinci açılış, adlı bir olayla (`EventWaitHandle`) ilkine "pencereni göster" der ve kapanır.
+
+### Windows ile konuşmak
+
+**P/Invoke:** C#'tan Windows'un C ile yazılmış işlevlerini çağırmak. `NativeMethods` sınıfında yalnızca imzaları durur, kodu `user32.dll` içindedir.
+
+**Mesaj döngüsü (message loop):** Windows her pencereye bir kuyruktan ileti gönderir: tuşa basıldı, kapan, kısayol geldi. Program bunları sırayla okur. Veri yapılarındaki kuyruğun (queue) ta kendisidir.
+
+**Bit bayrakları (bit flags):** Pencerenin stili tek bir sayıdır, her biti bir özelliktir. `stil | NoActivate | ToolWindow` iki biti birden açar.
+
+### C#
+
+**`IDisposable`:** Çöp toplayıcı (garbage collector) belleği geri alır, Windows'a ait kaynakları almaz. Tepsi simgesi, kısayol ve mutex `Dispose` ile geri verilir.
+
+**Olay (event) ile katman ayırma:** Sayaç "süre doldu" der, bildirimi kimin göstereceğini bilmez. Gözlemci (observer) kalıbıdır. Bu yüzden bildirim anları Windows olmadan test edilir.
+
+**Uygulamanın yaşam döngüsü (lifecycle):** `OnStartup` açılış, `Closing` pencere kapanırken, `OnSessionEnding` Windows kapanırken, `OnExit` en son çalışır.
