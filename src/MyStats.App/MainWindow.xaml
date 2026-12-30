@@ -175,7 +175,7 @@
                                 </StackPanel>
 
                                 <!-- Hangi düğmelerin görüneceğini TimerViewModel'in durumu belirler. -->
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                <StackPanel x:Name="TimerButtons" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Button Content="Başlat" IsDefault="True" Width="180"
                                             Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
                                             Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}" />
@@ -214,7 +214,7 @@
 
                             <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
                             <DockPanel Visibility="{Binding IsSummary, Converter={StaticResource ShowIf}}">
-                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
+                                <StackPanel x:Name="SummaryButtons" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
                                     <Button Content="{Binding BreakText}" Style="{StaticResource PrimaryButton}"
                                             Command="{Binding StartBreakCommand}" />
                                     <Button Content="Yeni seans" Style="{StaticResource SecondaryButton}"
@@ -356,15 +356,16 @@
                     <TextBlock Text="Görevler" FontSize="22" FontWeight="SemiBold" />
                 </DockPanel>
 
-                <!-- Form: yeni görev ekler, kalem düğmesine basılınca o görevi düzenler. -->
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <!-- Form: yeni görev ekler, kalem düğmesine basılınca o görevi düzenler.
+                     TabIndex: Tab tuşu XAML'daki sırayı değil, ekranda okunan sırayı izlesin (ad, büyüklük, düğme). -->
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16" KeyboardNavigation.TabNavigation="Local">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Width="84" Margin="8,0,0,0" IsDefault="True"
+                        <Button DockPanel.Dock="Right" Width="84" Margin="8,0,0,0" IsDefault="True" TabIndex="2"
                                 Content="{Binding SaveText}" Style="{StaticResource PrimaryButton}"
                                 Command="{Binding SaveCommand}" />
                         <Grid>
                             <TextBox x:Name="TaskTitleBox" Text="{Binding TitleText, UpdateSourceTrigger=PropertyChanged}"
-                                     Style="{StaticResource TextField}" AutomationProperties.Name="Görevin adı" />
+                                     Style="{StaticResource TextField}" AutomationProperties.Name="Görevin adı" TabIndex="0" />
                             <!-- Kutu boşken içinde duran ipucu -->
                             <TextBlock Text="Görevin adı" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                        Foreground="{StaticResource MutedTextBrush}">
@@ -381,7 +382,7 @@
                             </TextBlock>
                         </Grid>
                     </DockPanel>
-                    <app:ChoicePanel Margin="0,10,0,0">
+                    <app:ChoicePanel Margin="0,10,0,0" KeyboardNavigation.TabIndex="1">
                         <RadioButton Content="Küçük" GroupName="TaskSize" Style="{StaticResource ChoiceButton}"
                                      IsChecked="{Binding Size, Converter={StaticResource EqualTo}, ConverterParameter={x:Static domain:TaskSize.Small}}" />
                         <RadioButton Content="Orta" GroupName="TaskSize" Style="{StaticResource ChoiceButton}"
@@ -390,7 +391,7 @@
                                      IsChecked="{Binding Size, Converter={StaticResource EqualTo}, ConverterParameter={x:Static domain:TaskSize.Large}}" />
                     </app:ChoicePanel>
                     <DockPanel Margin="0,10,0,0" MinHeight="24">
-                        <Button DockPanel.Dock="Right" Content="Vazgeç" IsCancel="True" Width="72" Height="28" Margin="8,0,0,0"
+                        <Button DockPanel.Dock="Right" Content="Vazgeç" IsCancel="True" TabIndex="3" Width="72" Height="28" Margin="8,0,0,0"
                                 FontSize="13" Style="{StaticResource SecondaryButton}" Command="{Binding CancelEditCommand}"
                                 Visibility="{Binding IsEditing, Converter={StaticResource ShowIf}}" />
                         <TextBlock Text="{Binding HintText}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap">
@@ -414,7 +415,7 @@
                              AutomationProperties.Name="Görev listesi">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel x:Name="Row">
+                                <DockPanel>
                                     <Button DockPanel.Dock="Left" Style="{StaticResource CompleteButton}"
                                             AutomationProperties.Name="{Binding ToggleName}"
                                             Command="{Binding DataContext.ToggleCommand, ElementName=TaskList}"
@@ -439,7 +440,8 @@
                                 </DockPanel>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsCompleted}" Value="True">
-                                        <Setter TargetName="Row" Property="Opacity" Value="0.55" />
+                                        <!-- Saydamlık kullanılmaz: gri yazıyı okunmayacak kadar soldururdu. -->
+                                        <Setter TargetName="TitleLine" Property="Foreground" Value="{StaticResource MutedTextBrush}" />
                                         <Setter TargetName="TitleLine" Property="TextDecorations" Value="Strikethrough" />
                                         <Setter TargetName="EditButton" Property="Visibility" Value="Collapsed" />
                                     </DataTrigger>
@@ -699,7 +701,8 @@
 
 
         <TabItem x:Name="SettingsScreen" Header="Ayarlar" Tag="{StaticResource SettingsIcon}" Style="{StaticResource ScreenTab}">
-            <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="Ayarlar listesi">
+            <!-- Buradaki kutular ve düğmeler odaklanınca ekran kendiliğinden kayar, ayrı bir durak gerekmez. -->
+            <ScrollViewer Style="{StaticResource ScrollingScreen}" Focusable="False" AutomationProperties.Name="Ayarlar listesi">
                 <StackPanel DataContext="{Binding Settings}" MaxWidth="600" Margin="16,24,16,0">
                     <TextBlock Text="Ayarlar" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,10" />
 

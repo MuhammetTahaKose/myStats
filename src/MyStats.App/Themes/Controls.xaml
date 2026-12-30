@@ -458,7 +458,23 @@
             <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
         </Style.Resources>
         <Setter Property="Focusable" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <!-- Yalnızca Focusable yetmez: Tab tuşu ekranı atlar ve klavyeyle kaydırılamazdı. -->
+        <Setter Property="IsTabStop" Value="True" />
+        <!-- FocusVisualStyle yalnızca odak klavyeyle geldiğinde çizilir. -->
+        <Setter Property="FocusVisualStyle">
+            <Setter.Value>
+                <Style TargetType="Control">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Control">
+                                <Rectangle Margin="4" RadiusX="14" RadiusY="14" StrokeThickness="1"
+                                           Stroke="{StaticResource MutedTextBrush}" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Setter.Value>
+        </Setter>
         <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
         <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
