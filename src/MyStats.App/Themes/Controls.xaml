@@ -98,6 +98,25 @@
         </Setter>
     </Style>
 
+    <!-- 4 birimlik ince çubuk. WPF, PART_Track'in genişliğini Value ile çarpıp PART_Indicator'a verir. -->
+    <Style x:Key="ThinProgressBar" TargetType="ProgressBar">
+        <Setter Property="Maximum" Value="1" />
+        <Setter Property="Height" Value="4" />
+        <Setter Property="Background" Value="{StaticResource RingTrackBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}" />
+                        <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left"
+                                Background="{TemplateBinding Foreground}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Üstte seçilen ekran, altta ekranlar arası gezinme çubuğu -->
     <Style x:Key="ScreenTabs" TargetType="TabControl">
         <!-- Tab tuşu adsız bir durakta beklemesin, doğrudan içindekilere geçsin. -->
@@ -126,7 +145,6 @@
     <!-- Çubuktaki bir ekran: üstte simge (Tag), altta adı (Header) -->
     <Style x:Key="ScreenTab" TargetType="TabItem">
         <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
-        <Setter Property="FontSize" Value="12" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
@@ -139,7 +157,9 @@
                                   Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                   Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
                                   StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                            <!-- Yazı boyutu TabItem'a verilseydi ekranın içindeki yazılara da geçerdi (property inheritance). -->
+                            <ContentPresenter ContentSource="Header" TextElement.FontSize="12"
+                                              HorizontalAlignment="Center" Margin="0,3,0,0" />
                         </StackPanel>
                     </Border>
                     <ControlTemplate.Triggers>

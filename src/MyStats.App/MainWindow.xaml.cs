@@ -34,6 +34,10 @@ public partial class MainWindow : Window
 
     private readonly FocusSessionRepository _repository;
     private readonly SessionFinisher _finisher;
+    private readonly XpRepository _xpRepository;
+
+    // Uygulama gece yarısından sonra açık kalırsa seri ve "bugün" bilgisi yenilensin diye.
+    private readonly DispatcherTimer _dayTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
     // Listeye eleman eklenince ekrana haber verir, satır kendiliğinden belirir. En yeni seans baştadır.
     private readonly ObservableCollection<HistoryItem> _history;
@@ -44,24 +48,32 @@ public partial class MainWindow : Window
     private bool? _isFocusMode;
 
     private double _progress;
+    private XpSnapshot _xp;
+    private DateOnly _shownDay;
 
     // Seans yoksa null olur, ekran "Hazır" durumundadır.
     private FocusSession? _session;
 
     /// <param name="repository">Seansların kaydedileceği yer.</param>
     /// <param name="finisher">Biten seansı XP'siyle birlikte kaydeden sınıf.</param>
+    /// <param name="xpRepository">XP'nin her seanstan sonra yeniden okunacağı yer.</param>
     /// <param name="activeSession">Önceki açılıştan yarım kalan seans, yoksa null.</param>
     /// <param name="finishedSessions">Geçmişte gösterilecek seanslar, en yeniden eskiye.</param>
+    /// <param name="xp">Açılıştaki toplam XP ve çalışılan günler.</param>
     public MainWindow(
         FocusSessionRepository repository,
         SessionFinisher finisher,
+        XpRepository xpRepository,
         FocusSession? activeSession,
-        IReadOnlyList<FocusSession> finishedSessions)
+        IReadOnlyList<FocusSession> finishedSessions,
+        XpSnapshot xp)
     {
         InitializeComponent();
 
         _repository = repository;
         _finisher = finisher;
+        _xpRepository = xpRepository;
+        _xp = xp;
         _session = activeSession;
         _history = new ObservableCollection<HistoryItem>(
             finishedSessions.Select(session => new HistoryItem(session)));
@@ -77,6 +89,9 @@ public partial class MainWindow : Window
         _navigationBar = (FrameworkElement)Screens.Template.FindName("NavigationBar", Screens);
 
         _timer.Tick += Timer_Tick;
+        _dayTimer.Tick += DayTimer_Tick;
+        _dayTimer.Start();
+        ShowStatus();
         MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
 
         // Süresi uygulama kapalıyken dolan seans burada biter, bu yüzden liste daha önce hazırlanır.
@@ -113,8 +128,46 @@ public partial class MainWindow : Window
         RingArea.Width = ringSize;
         RingArea.Height = ringSize;
         TimeText.FontSize = isWide ? 72 : 60;
+
+        // Dar pencerede sütun küçültüldüğü için cümle bir boy büyük yazılır.
+        NextStepText.FontSize = isWide ? 13 : 15;
+
+        // Genişken seviye köşede durur ve halka bütün alanın ortasındadır, darken seviye halkanın üstünde yer kaplar.
+        StatusPanel.Width = isWide ? 230 : double.NaN;
+        StatusPanel.HorizontalAlignment = isWide ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        StatusPanel.VerticalAlignment = VerticalAlignment.Top;
+        StatusPanel.Margin = isWide ? new Thickness(0, 28, 32, 0) : new Thickness(24, 14, 24, 0);
+        Grid.SetRowSpan(StatusPanel, isWide ? 2 : 1);
+        Grid.SetRow(TimerColumn, isWide ? 0 : 1);
+        Grid.SetRowSpan(TimerColumn, isWide ? 2 : 1);
+
+        // Darken seri, seviyeyle aynı satırın sağına geçer.
+        Grid.SetColumnSpan(LevelLine, isWide ? 2 : 1);
+        Grid.SetRow(StreakLine, isWide ? 2 : 0);
+        Grid.SetColumn(StreakLine, isWide ? 0 : 1);
+        Grid.SetColumnSpan(StreakLine, isWide ? 2 : 1);
+        StreakLine.HorizontalAlignment = isWide ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        StreakLine.Margin = new Thickness(0, isWide ? 12 : 0, 0, 0);
+
         DrawProgress(_progress);
     }
+
+    private void DayTimer_Tick(object? sender, EventArgs e)
+    {
+        if (GetToday() != _shownDay)
+        {
+            ShowStatus();
+        }
+    }
+
+    /// <summary>Seviyeyi, seriyi ve sıradaki adımı okunmuş XP kayıtlarından yeniden yazar.</summary>
+    private void ShowStatus()
+    {
+        _shownDay = GetToday();
+        TimerBoard.DataContext = new PlayerStatus(_xp, _shownDay);
+    }
+
+    private static DateOnly GetToday() => LocalDay.Of(DateTimeOffset.UtcNow, TimeZoneInfo.Local);
 
     private void Timer_Tick(object? sender, EventArgs e) => Refresh();
 
@@ -194,7 +247,7 @@ public partial class MainWindow : Window
     /// </summary>
     private bool EndSession()
     {
-        if (_session == null || !ChangeSession((session, now) => session.End(now), _finisher.Finish))
+        if (_session == null || !ChangeSession((session, now) => session.End(now), FinishAndReadXp))
         {
             return false;
         }
@@ -205,7 +258,17 @@ public partial class MainWindow : Window
             _history.Insert(0, new HistoryItem(_session));
         }
 
+        ShowStatus();
+
         return true;
+    }
+
+    // Okuma hata verirse seans bitmemiş gibi ekranda kalır ve düğmeye yeniden basılabilir.
+    // Finish tekrarlanınca ikinci kez XP yazmaz.
+    private void FinishAndReadXp(FocusSession session, DateTimeOffset now)
+    {
+        _finisher.Finish(session, now);
+        _xp = _xpRepository.GetSnapshot();
     }
 
     private static bool TrySave(Action save)
@@ -275,6 +338,7 @@ public partial class MainWindow : Window
         ShowIf(ResumeButton, isPaused);
         ShowIf(EndButton, isRunning || isPaused);
         ShowIf(NewSessionButton, isFinished);
+        ShowIf(NextStepText, isReady);
 
         // Geçmiş ekranında çubuk hep durur, yoksa sayaca dönülecek bir yer kalmazdı.
         SetFocusMode(isRunning && TimerScreen.IsSelected);
@@ -294,6 +358,7 @@ public partial class MainWindow : Window
 
         _isFocusMode = isOn;
         Motion.FadeTo(_navigationBar, isVisible: !isOn, FadeMilliseconds);
+        Motion.FadeTo(StatusPanel, isVisible: !isOn, FadeMilliseconds);
         Motion.Animate(Glow, OpacityProperty, to: isOn ? 1 : DimGlowOpacity, FadeMilliseconds);
     }
 

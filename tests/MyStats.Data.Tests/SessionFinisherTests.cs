@@ -165,6 +165,21 @@ public class SessionFinisherTests : IDisposable
     }
 
     [Fact]
+    public void WorkedDays_AreDaysWithNetFocusXp()
+    {
+        FinishSession(Start.AddDays(2), minutes: 25);
+        FinishSession(Start.AddDays(1), minutes: 9);
+        FocusSession undone = FinishSession(Start, minutes: 25);
+        FinishSession(Start.AddDays(2).AddHours(1), minutes: 10);
+
+        Assert.Equal([StartDay, StartDay.AddDays(2)], _xp.GetWorkedDays());
+
+        SetNet(XpSource.ForSession(undone.Id), 0);
+
+        Assert.Equal([StartDay.AddDays(2)], _xp.GetWorkedDays());
+    }
+
+    [Fact]
     public void RunningSession_CannotBeFinished()
     {
         FocusSession session = new(TimeSpan.FromMinutes(25), Start);

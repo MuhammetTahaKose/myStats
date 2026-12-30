@@ -28,9 +28,11 @@ public partial class App : Application
 
         Database database = new(databasePath);
         FocusSessionRepository repository = new(database);
+        XpRepository xpRepository = new(database);
         SessionFinisher finisher = new(database, TimeZoneInfo.Local);
         FocusSession? activeSession;
         IReadOnlyList<FocusSession> finishedSessions;
+        XpSnapshot xp;
 
         try
         {
@@ -40,6 +42,7 @@ public partial class App : Application
             finisher.AwardMissing(DateTimeOffset.UtcNow);
             activeSession = repository.GetActive();
             finishedSessions = repository.GetFinished();
+            xp = xpRepository.GetSnapshot();
         }
         catch (Exception error)
         {
@@ -56,6 +59,6 @@ public partial class App : Application
         }
 
         // Pencere, ihtiyacı olan nesneleri kendisi oluşturmaz, buradan alır (dependency injection).
-        new MainWindow(repository, finisher, activeSession, finishedSessions).Show();
+        new MainWindow(repository, finisher, xpRepository, activeSession, finishedSessions, xp).Show();
     }
 }
