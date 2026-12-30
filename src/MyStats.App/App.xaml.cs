@@ -77,6 +77,14 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         _trayIcon = new TrayIcon(
             viewModel.Timer, open: window.BringToFront, toggle: () => ToggleSession(viewModel.Timer, window), exit: Quit);
+        // Pencere öndeyse sonuç zaten ekrandadır.
+        viewModel.Timer.TimeUp += notice =>
+        {
+            if (!window.IsActive)
+            {
+                _trayIcon.ShowMessage(notice.Title, notice.Text);
+            }
+        };
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
         window.Show();
 

@@ -72,6 +72,9 @@ public class TimerViewModel : ObservableObject
     /// <summary>Seans bitip kaydedilince, geçmişe girecek kadar uzunsa haber verir. O anda Summary hazırdır.</summary>
     public event Action<FocusSession>? SessionFinished;
 
+    /// <summary>Seansın veya molanın süresi dolunca haber verir. Elle bitirilince vermez, o zaman kullanıcı zaten buradadır.</summary>
+    public event Action<TimerNotice>? TimeUp;
+
     public ICommand StartCommand { get; }
 
     public ICommand PauseCommand { get; }
@@ -231,18 +234,30 @@ public class TimerViewModel : ObservableObject
     /// </summary>
     public void Tick()
     {
+        TimerNotice? notice = null;
+
         // EndedAt dolunca koşul bir daha sağlanmaz, bu yüzden bitiş yalnızca bir kez yazılır.
         if (_session is { EndedAt: null } && _session.IsFinished(Now))
         {
             EndSession();
+            notice = Summary == null
+                ? null
+                : new TimerNotice("Seans bitti", $"{DurationText.Format(Summary.Worked)} odak, +{Summary.GainedXp} XP");
         }
         else if (_break?.IsFinished(Now) == true)
         {
             _break = null;
             _isBreakOver = true;
+            notice = new TimerNotice("Mola bitti", "Sıradaki seansa hazırsın.");
         }
 
         Update();
+
+        // Ekran yenilendikten sonra: dinleyen pencereyi açarsa eski durumu görmesin.
+        if (notice != null)
+        {
+            TimeUp?.Invoke(notice);
+        }
     }
 
     /// <summary>Uygulama gece yarısından sonra açık kaldıysa seriyi ve bugünün toplamlarını yeniler.</summary>

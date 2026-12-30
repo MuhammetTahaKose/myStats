@@ -42,12 +42,14 @@ public sealed class TrayIcon : IDisposable
             }
         };
 
+        _icon.BalloonTipClicked += (_, _) => open();
+
         ShowTexts();
         _timer.PropertyChanged += Timer_PropertyChanged;
         _icon.Visible = true;
     }
 
-    /// <summary>Pencere kapanınca uygulamanın nereye gittiğini anlatır.</summary>
+    /// <summary>Windows bildirimi gösterir. Tıklanınca pencere açılır.</summary>
     public void ShowMessage(string title, string text) => _icon.ShowBalloonTip(5000, title, text, ToolTipIcon.None);
 
     public void Dispose()
