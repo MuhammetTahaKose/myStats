@@ -1,23 +1,148 @@
-﻿using System.Text;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using System.Windows.Threading;
+using MyStats.Domain;
 
 namespace MyStats.App;
 
 /// <summary>
-/// Interaction logic for MainWindow.xaml
+/// Sayaç ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
 /// </summary>
 public partial class MainWindow : Window
 {
+    private const int DefaultMinutes = 25;
+    private const int MinMinutes = 1;
+    private const int MaxMinutes = 180;
+
+    // Süreyi saymaz, yalnızca ekranı saniyede 5 kez yeniler.
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+
+    // Seans yoksa null olur, ekran "Hazır" durumundadır.
+    private FocusSession? _session;
+
     public MainWindow()
     {
         InitializeComponent();
+
+        _timer.Tick += Timer_Tick;
+        MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
+        UpdateScreen();
+    }
+
+    private void Timer_Tick(object? sender, EventArgs e) => UpdateScreen();
+
+    private void MinutesBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ErrorText.Text = "";
+        UpdateScreen();
+    }
+
+    private void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryReadMinutes(out int minutes))
+        {
+            ErrorText.Text = $"{MinMinutes} ile {MaxMinutes} arasında bir tam sayı yazın.";
+            return;
+        }
+
+        _session = new FocusSession(TimeSpan.FromMinutes(minutes), DateTimeOffset.UtcNow);
+        UpdateScreen();
+    }
+
+    private void PauseButton_Click(object sender, RoutedEventArgs e)
+    {
+        _session?.Pause(DateTimeOffset.UtcNow);
+        UpdateScreen();
+    }
+
+    private void ResumeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _session?.Resume(DateTimeOffset.UtcNow);
+        UpdateScreen();
+    }
+
+    private void EndButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
+
+    private void NewSessionButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
+
+    private void ReturnToReady()
+    {
+        _session = null;
+        UpdateScreen();
+    }
+
+    /// <summary>Ekrandaki her şeyi seansın o anki durumuna göre yeniden yazar.</summary>
+    private void UpdateScreen()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        // Aynı anda bu dört durumdan yalnızca biri doğrudur.
+        bool isReady = _session == null;
+        bool isFinished = _session != null && _session.IsFinished(now);
+        bool isPaused = _session != null && !isFinished && _session.IsPaused;
+        bool isRunning = _session != null && !isFinished && !isPaused;
+
+        if (_session == null)
+        {
+            StatusText.Text = "Hazır";
+            TimeText.Text = TryReadMinutes(out int minutes)
+                ? FormatTime(TimeSpan.FromMinutes(minutes))
+                : "--:--";
+            DrawProgress(0);
+        }
+        else
+        {
+            StatusText.Text = isFinished ? "Seans tamamlandı" : isPaused ? "Duraklatıldı" : "Odaklanıyorsun";
+            TimeText.Text = FormatTime(_session.GetRemaining(now));
+            DrawProgress(_session.GetProgress(now));
+        }
+
+        RingArea.Opacity = isPaused ? 0.5 : 1;
+
+        // Hidden yeri korur, Collapsed yeri de bırakır.
+        DurationPanel.Visibility = isReady ? Visibility.Visible : Visibility.Hidden;
+        ShowIf(StartButton, isReady);
+        ShowIf(PauseButton, isRunning);
+        ShowIf(ResumeButton, isPaused);
+        ShowIf(EndButton, isRunning || isPaused);
+        ShowIf(NewSessionButton, isFinished);
+
+        // Seans çalışmıyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
+        _timer.IsEnabled = isRunning;
+    }
+
+    private bool TryReadMinutes(out int minutes)
+    {
+        // NumberStyles.None yalnızca rakam kabul eder: "-5" ve "2,5" geçersizdir.
+        bool isNumber = int.TryParse(
+            MinutesBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out minutes);
+
+        return isNumber && minutes >= MinMinutes && minutes <= MaxMinutes;
+    }
+
+    private void DrawProgress(double progress)
+    {
+        // Kesikli çizginin (dash) ilk parçası geçen süre kadardır, ardından halkadan uzun bir boşluk gelir.
+        // WPF bu uzunlukları çizgi kalınlığının katı olarak ister.
+        double circumference = Math.PI * (ProgressRing.Width - ProgressRing.StrokeThickness);
+        double fullLength = circumference / ProgressRing.StrokeThickness;
+
+        ProgressRing.StrokeDashArray = new DoubleCollection { fullLength * progress, fullLength * 2 };
+        ProgressRing.Visibility = progress > 0 ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    private static void ShowIf(UIElement element, bool condition)
+    {
+        element.Visibility = condition ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string FormatTime(TimeSpan time)
+    {
+        // Yukarı yuvarlanır: seans 25:00'dan başlar, 00:00 ancak süre gerçekten bitince görünür.
+        int totalSeconds = (int)Math.Ceiling(time.TotalSeconds);
+
+        return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
     }
 }
