@@ -31,6 +31,15 @@ public static class XpRules
         return fullMinutes * FocusXpPerMinute;
     }
 
+    /// <summary>Tamamlanan görevin XP'si.</summary>
+    public static int GetTaskXp(TaskSize size) => size switch
+    {
+        TaskSize.Small => 10,
+        TaskSize.Medium => 25,
+        TaskSize.Large => 60,
+        _ => throw new ArgumentOutOfRangeException(nameof(size)),
+    };
+
     /// <summary>Verilen XP'yi tek seansta kazandıran en kısa çalışma, dakika olarak.</summary>
     public static int GetMinutesForXp(int xp)
     {
