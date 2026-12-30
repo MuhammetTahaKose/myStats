@@ -12,6 +12,18 @@ internal static partial class NativeMethods
     public const nint ToolWindow = 0x00000080;
     public const nint NoActivate = 0x08000000;
 
+    public const int HotKeyMessage = 0x0312;
+    public const uint NoRepeat = 0x4000;
+    public const nint MessageOnly = -3;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool UnregisterHotKey(nint window, int id);
+
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool AllowSetForegroundWindow(int processId);

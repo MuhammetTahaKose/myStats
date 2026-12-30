@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using MyStats.Data;
 
 namespace MyStats.App;
@@ -18,6 +19,7 @@ public partial class App : Application
 
     private SingleInstance? _instance;
     private TrayIcon? _trayIcon;
+    private GlobalShortcut? _shortcut;
 
     // Çıkarken veya Windows kapanırken pencere tepsiye saklanmaz.
     private bool _isExiting;
@@ -88,6 +90,15 @@ public partial class App : Application
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
         window.Show();
 
+        // Ctrl+Alt ile harf seçilmedi: Türkçe klavyede AltGr aynı birleşimdir ve @, # gibi işaretleri yazar.
+        _shortcut = new GlobalShortcut(
+            ModifierKeys.Control | ModifierKeys.Alt, Key.F9, () => ToggleSession(viewModel.Timer, window));
+
+        if (_shortcut.IsRegistered)
+        {
+            _trayIcon.ShowShortcut("Ctrl+Alt+F9");
+        }
+
         // Kendi görünme koşulunu kendisi izler.
         _ = new MiniTimerWindow(viewModel.Timer, window);
 
@@ -139,6 +150,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _shortcut?.Dispose();
         _trayIcon?.Dispose();
         _instance?.Dispose();
         base.OnExit(e);

@@ -52,6 +52,9 @@ public sealed class TrayIcon : IDisposable
     /// <summary>Windows bildirimi gösterir. Tıklanınca pencere açılır.</summary>
     public void ShowMessage(string title, string text) => _icon.ShowBalloonTip(5000, title, text, ToolTipIcon.None);
 
+    /// <summary>Kısayolu menüde, yaptığı işin yanında gösterir.</summary>
+    public void ShowShortcut(string text) => _toggleItem.ShortcutKeyDisplayString = text;
+
     public void Dispose()
     {
         _timer.PropertyChanged -= Timer_PropertyChanged;
