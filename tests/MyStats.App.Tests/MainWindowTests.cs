@@ -1,6 +1,7 @@
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
+using MyStats.Domain;
 
 namespace MyStats.App.Tests;
 
@@ -40,6 +41,18 @@ public class MainWindowTests
         MainWindow window = new(app.Main);
         TabControl screens = (TabControl)window.FindName("Screens");
 
+        ShowEveryScreen(screens);
+
+        // Gizli parçaların kalıpları kurulmaz. Kayıtlar varken grafikler ve listeler de görünür.
+        app.WorkAndEnd(minutes: 25);
+        app.AddTask("Ödev", TaskSize.Small);
+        ShowEveryScreen(screens);
+
+        Assert.Equal(4, screens.Items.Count);
+    }
+
+    private static void ShowEveryScreen(TabControl screens)
+    {
         for (int i = 0; i < screens.Items.Count; i++)
         {
             screens.SelectedIndex = i;
@@ -48,7 +61,5 @@ public class MainWindowTests
             screens.Measure(new Size(1120, 720));
             screens.Arrange(new Rect(0, 0, 1120, 720));
         }
-
-        Assert.Equal(3, screens.Items.Count);
     }
 }

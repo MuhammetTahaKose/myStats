@@ -14,6 +14,7 @@
         <!-- true: görünür, false: gizli ve yer kaplamaz. -->
         <BooleanToVisibilityConverter x:Key="ShowIf" />
         <app:EqualsConverter x:Key="EqualTo" />
+        <app:ScaleConverter x:Key="Scale" />
 
         <!-- Seviye atlanınca halkadan dışarı yayılan tek dalga. Storyboard, birden çok hareketi birlikte başlatır. -->
         <Storyboard x:Key="LevelUpWave">
@@ -454,6 +455,124 @@
                 </Grid>
 
             </DockPanel>
+        </TabItem>
+
+        <TabItem x:Name="StatisticsScreen" Header="İstatistik" Tag="{StaticResource StatisticsIcon}"
+                 Style="{StaticResource ScreenTab}">
+            <!-- Buradaki Binding'ler StatisticsPage nesnesinden okur. -->
+            <Grid DataContext="{Binding Statistics.Page}">
+                <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="İstatistikler"
+                              Visibility="{Binding HasSessions, Converter={StaticResource ShowIf}}">
+                    <StackPanel MaxWidth="920" Margin="16,24,16,8">
+                        <TextBlock Text="İstatistik" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,10" />
+
+                        <!-- Sütun sayısını ApplyLayout verir: darken kartlar alt alta dizilir. -->
+                        <UniformGrid x:Name="StatisticsNumbers">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Bu hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding WeekText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding LastWeekText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Ortalama seans" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding AverageText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding RecentText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="En verimli saat" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding BestHourText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="Son 4 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <UniformGrid x:Name="StatisticsCharts">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Günlere göre dakika" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <ItemsControl ItemsSource="{Binding DayBars}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <!-- Rows="1": yedi çubuk eşit genişlikte yan yana durur. -->
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <!-- Saydam zemin, çubuğun üstündeki boşluğu da fareye açar. -->
+                                                <Border Background="Transparent" ToolTip="{Binding Description}">
+                                                    <StackPanel>
+                                                        <!-- 140: en uzun çubuk (110) ve üstündeki sayı -->
+                                                        <DockPanel Height="140" LastChildFill="False">
+                                                            <Border DockPanel.Dock="Bottom" Style="{StaticResource Bar}" Margin="5,0" MaxWidth="38"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=110}" />
+                                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text}" FontSize="13" Margin="0,0,0,4"
+                                                                       HorizontalAlignment="Center" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding Label}" FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Günün saatleri" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <ItemsControl ItemsSource="{Binding HourBars}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Height="140" Background="Transparent" ToolTip="{Binding Description}">
+                                                    <Border Style="{StaticResource Bar}" Margin="1,0"
+                                                            Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=132}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <!-- Dört eşit sütun: her yazı altı saatlik dilimin başında durur. -->
+                                    <UniformGrid Rows="1" Margin="0,6,0,0" TextElement.FontSize="13"
+                                                 TextElement.Foreground="{StaticResource MutedTextBrush}">
+                                        <TextBlock Text="00" />
+                                        <TextBlock Text="06" />
+                                        <TextBlock Text="12" />
+                                        <TextBlock Text="18" />
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel VerticalAlignment="Center" Margin="24">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSessions}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock Text="Henüz istatistik yok" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="İlk seansını bitirince haftan, ortalaman ve en verimli saatin burada görünür."
+                               Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                </StackPanel>
+            </Grid>
         </TabItem>
 
         <TabItem x:Name="HistoryScreen" Header="Geçmiş" Tag="{StaticResource HistoryIcon}" Style="{StaticResource ScreenTab}">

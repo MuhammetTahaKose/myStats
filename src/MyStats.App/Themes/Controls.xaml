@@ -266,7 +266,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
-                    <Border x:Name="Frame" Width="92" Height="50" CornerRadius="10"
+                    <!-- Genişliği MainWindow.ApplyLayout verir: dar pencerede bütün ekranlar tek satıra sığar.
+                         DynamicResource, değer değişince yeniden okunur. -->
+                    <Border x:Name="Frame" Width="{DynamicResource ScreenTabWidth}" Height="50" CornerRadius="10"
                             BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
                         <StackPanel VerticalAlignment="Center">
                             <Path Width="20" Height="20" HorizontalAlignment="Center"
@@ -343,6 +345,49 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Bilgi kartı -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Margin" Value="6" />
+        <Setter Property="Padding" Value="20,16" />
+        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Background" Value="{StaticResource CardBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}" />
+    </Style>
+
+    <!-- Grafik çubuğu. Rengini ChartBar.Kind belirler. -->
+    <Style x:Key="Bar" TargetType="Border">
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="MinHeight" Value="2" />
+        <Setter Property="CornerRadius" Value="3,3,0,0" />
+        <Setter Property="Background" Value="{StaticResource RingTrackBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Kind}" Value="Normal">
+                <Setter Property="Background" Value="{StaticResource DataBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Dim">
+                <Setter Property="Background" Value="{StaticResource DataDimBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Best">
+                <Setter Property="Background" Value="{StaticResource TextBrush}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Kind}" Value="Now">
+                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Uzayınca dikey kayan ekran. Tab ile seçilince ok tuşları kaydırır. -->
+    <Style x:Key="ScrollingScreen" TargetType="ScrollViewer">
+        <Style.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+        </Style.Resources>
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
     </Style>
 
     <!-- Açılan listenin satırı -->

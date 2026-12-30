@@ -112,6 +112,10 @@ public partial class MainWindow : Window
         {
             _tasks.Reload();
         }
+        else if (StatisticsScreen.IsSelected)
+        {
+            _viewModel.Statistics.Reload();
+        }
         else if (HistoryScreen.IsSelected)
         {
             _viewModel.ReloadHistory();
@@ -203,6 +207,12 @@ public partial class MainWindow : Window
         Grid.SetColumnSpan(StreakLine, isWide ? 2 : 1);
         StreakLine.HorizontalAlignment = isWide ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
         StreakLine.Margin = new Thickness(0, isWide ? 12 : 0, 0, 0);
+
+        StatisticsNumbers.Columns = isWide ? 3 : 1;
+        StatisticsCharts.Columns = isWide ? 2 : 1;
+
+        // Çubuğun çevresine ve pencerenin kenarlarına 44 birim kalır. 92 birim, geniş pencerede yeterli.
+        Resources["ScreenTabWidth"] = Math.Min(92, (window.Width - 44) / Screens.Items.Count);
 
         DrawRing();
     }
