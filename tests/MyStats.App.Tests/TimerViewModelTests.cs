@@ -81,7 +81,7 @@ public class TimerViewModelTests : IDisposable
     [Fact]
     public void EndedEarly_ShowsWorkedTime_AndNewSessionReturnsToReady()
     {
-        Timer.MinutesText = "40";
+        SetCustom("40");
         _app.WorkAndEnd(minutes: 12);
 
         Assert.Equal(("Erken bitti", "12 dk"), (Timer.StatusText, Timer.TimeText));
@@ -111,7 +111,7 @@ public class TimerViewModelTests : IDisposable
     [InlineData("abc")]
     public void InvalidMinutes_ShowErrorAndDoNotStart(string text)
     {
-        Timer.MinutesText = text;
+        SetCustom(text);
         Assert.Equal("--:--", Timer.TimeText);
 
         Timer.StartCommand.Execute(null);
@@ -123,6 +123,46 @@ public class TimerViewModelTests : IDisposable
         // Düzeltmeye başlayınca hata kaybolur.
         Timer.MinutesText = "30";
         Assert.Equal(("", "30:00"), (Timer.ErrorText, Timer.TimeText));
+    }
+
+    [Theory]
+    [InlineData(DurationChoice.Short, "25:00")]
+    [InlineData(DurationChoice.Medium, "50:00")]
+    [InlineData(DurationChoice.Long, "90:00")]
+    public void PresetDuration_ChangesTimeAtOnce_AndIsKeptAfterSession(DurationChoice choice, string time)
+    {
+        Timer.Duration = choice;
+        Assert.Equal(time, Timer.TimeText);
+
+        _app.WorkAndEnd(minutes: 5);
+        Timer.NewSessionCommand.Execute(null);
+
+        Assert.Equal((choice, time), (Timer.Duration, Timer.TimeText));
+    }
+
+    [Fact]
+    public void ChoosingPreset_ClearsErrorOfCustomDuration()
+    {
+        SetCustom("0");
+        Timer.StartCommand.Execute(null);
+        Assert.NotEmpty(Timer.ErrorText);
+
+        Timer.Duration = DurationChoice.Medium;
+        Assert.Equal(("", "50:00"), (Timer.ErrorText, Timer.TimeText));
+
+        Timer.StartCommand.Execute(null);
+        Assert.True(Timer.IsRunning);
+    }
+
+    [Theory]
+    [InlineData("1", "01:00")]
+    [InlineData("180", "180:00")]
+    public void CustomDuration_AcceptsLimits(string text, string time)
+    {
+        SetCustom(text);
+        Timer.StartCommand.Execute(null);
+
+        Assert.Equal((true, time), (Timer.IsRunning, Timer.TimeText));
     }
 
     [Fact]
@@ -198,6 +238,12 @@ public class TimerViewModelTests : IDisposable
         names.Clear();
         Timer.Tick();
         Assert.Empty(names);
+    }
+
+    private void SetCustom(string minutes)
+    {
+        Timer.Duration = DurationChoice.Custom;
+        Timer.MinutesText = minutes;
     }
 
     [Fact]
