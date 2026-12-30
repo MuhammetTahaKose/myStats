@@ -47,7 +47,7 @@ public sealed class SettingsViewModelTests : IDisposable
     public void DailyGoal_ShowsProgressOfToday()
     {
         Assert.Equal(0, _app.Timer.Status.GoalRatio);
-        Assert.Equal("Hedef 1 sa, 1 sa kaldı", _app.Timer.Status.GoalText);
+        Assert.Equal("Hedef 1 sa", _app.Timer.Status.GoalText);
 
         _app.WorkAndEnd(minutes: 15);
         Assert.Equal(0.25, _app.Timer.Status.GoalRatio);
