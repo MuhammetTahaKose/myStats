@@ -16,6 +16,9 @@
     <!-- Geçmiş: başa dönen ok, ortasında saat ibreleri -->
     <Geometry x:Key="HistoryIcon">M 3.2,6.5 A 7.5,7.5 0 1 1 2.5,10.5 M 2.6,2.8 V 6.8 H 6.6 M 10,6 V 10.3 L 13,12</Geometry>
 
+    <!-- Ayarlar: üç sürgü, her birinin yuvarlak bir topuzu var -->
+    <Geometry x:Key="SettingsIcon">M 2.5,5 H 10 M 14,5 H 17.5 M 12,3 A 2,2 0 1 1 11.99,3 M 2.5,10 H 4.5 M 8.5,10 H 17.5 M 6.5,8 A 2,2 0 1 1 6.49,8 M 2.5,15 H 10 M 14,15 H 17.5 M 12,13 A 2,2 0 1 1 11.99,13</Geometry>
+
     <!-- Düzenle: kalem -->
     <Geometry x:Key="EditIcon">M 3.5,16.5 L 4.5,12.5 L 13.5,3.5 L 16.5,6.5 L 7.5,15.5 Z M 11.5,5.5 L 14.5,8.5</Geometry>
 

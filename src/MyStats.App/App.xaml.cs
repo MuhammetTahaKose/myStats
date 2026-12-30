@@ -82,7 +82,7 @@ public partial class App : Application
         // Pencere öndeyse sonuç zaten ekrandadır.
         viewModel.Timer.TimeUp += notice =>
         {
-            if (!window.IsActive)
+            if (!window.IsActive && viewModel.SettingsStore.Current.ShowNotifications)
             {
                 _trayIcon.ShowMessage(notice.Title, notice.Text);
             }
@@ -90,17 +90,11 @@ public partial class App : Application
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
         window.Show();
 
-        // Ctrl+Alt ile harf seçilmedi: Türkçe klavyede AltGr aynı birleşimdir ve @, # gibi işaretleri yazar.
-        _shortcut = new GlobalShortcut(
-            ModifierKeys.Control | ModifierKeys.Alt, Key.F9, () => ToggleSession(viewModel.Timer, window));
-
-        if (_shortcut.IsRegistered)
-        {
-            _trayIcon.ShowShortcut("Ctrl+Alt+F9");
-        }
+        UpdateShortcut(viewModel, window);
+        viewModel.SettingsStore.PropertyChanged += (_, _) => UpdateShortcut(viewModel, window);
 
         // Kendi görünme koşulunu kendisi izler.
-        _ = new MiniTimerWindow(viewModel.Timer, window);
+        _ = new MiniTimerWindow(viewModel.Timer, viewModel.SettingsStore, window);
 
         _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(window.BringToFront));
     }
@@ -122,6 +116,29 @@ public partial class App : Application
             _isTrayExplained = true;
             _trayIcon!.ShowMessage("myStats arka planda çalışıyor", "Açmak veya kapatmak için saatin yanındaki simgeyi kullan.");
         }
+    }
+
+    /// <summary>Kısayolu ayara uydurur. Kapalıysa tuşlar başka programlara kalır.</summary>
+    private void UpdateShortcut(MainViewModel viewModel, MainWindow window)
+    {
+        bool isWanted = viewModel.SettingsStore.Current.UseShortcut;
+
+        if (isWanted == (_shortcut != null))
+        {
+            return;
+        }
+
+        _shortcut?.Dispose();
+
+        // Ctrl+Alt ile harf seçilmedi: Türkçe klavyede AltGr aynı birleşimdir ve @, # gibi işaretleri yazar.
+        _shortcut = isWanted
+            ? new GlobalShortcut(ModifierKeys.Control | ModifierKeys.Alt, Key.F9, () => ToggleSession(viewModel.Timer, window))
+            : null;
+
+        _trayIcon!.ShowShortcut(_shortcut is { IsRegistered: true } ? "Ctrl+Alt+F9" : "");
+        viewModel.Settings.ShortcutNote = _shortcut is { IsRegistered: false }
+            ? "Bu kısayolu şu anda başka bir program kullanıyor."
+            : "";
     }
 
     private static void ToggleSession(TimerViewModel timer, MainWindow window)

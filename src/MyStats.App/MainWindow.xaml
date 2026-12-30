@@ -1,6 +1,7 @@
 <Window x:Class="MyStats.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         xmlns:app="clr-namespace:MyStats.App"
         xmlns:domain="clr-namespace:MyStats.Domain;assembly=MyStats.Domain"
         Title="myStats" Width="1120" Height="720" MinWidth="320" MinHeight="470"
@@ -15,6 +16,12 @@
         <BooleanToVisibilityConverter x:Key="ShowIf" />
         <app:EqualsConverter x:Key="EqualTo" />
         <app:ScaleConverter x:Key="Scale" />
+
+        <!-- Ayarlar ekranındaki mola seçenekleri, dakika. 0: otomatik. -->
+        <sys:Int32 x:Key="AutomaticBreak">0</sys:Int32>
+        <sys:Int32 x:Key="Minutes5">5</sys:Int32>
+        <sys:Int32 x:Key="Minutes10">10</sys:Int32>
+        <sys:Int32 x:Key="Minutes15">15</sys:Int32>
 
         <!-- Seviye atlanınca halkadan dışarı yayılan tek dalga. Storyboard, birden çok hareketi birlikte başlatır. -->
         <Storyboard x:Key="LevelUpWave">
@@ -685,5 +692,64 @@
             </DockPanel>
         </TabItem>
 
+
+        <TabItem x:Name="SettingsScreen" Header="Ayarlar" Tag="{StaticResource SettingsIcon}" Style="{StaticResource ScreenTab}">
+            <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="Ayarlar listesi">
+                <StackPanel DataContext="{Binding Settings}" MaxWidth="600" Margin="16,24,16,0">
+                    <TextBlock Text="Ayarlar" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,10" />
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Mola süresi (dakika)" Margin="0,0,0,10" />
+                            <app:ChoicePanel>
+                                    <RadioButton Content="Otomatik" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="Otomatik mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource AutomaticBreak}}" />
+                                    <RadioButton Content="5" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="5 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes5}}" />
+                                    <RadioButton Content="10" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="10 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes10}}" />
+                                    <RadioButton Content="15" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0"
+                                                 AutomationProperties.Name="15 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes15}}" />
+                            </app:ChoicePanel>
+                            <TextBlock Text="Otomatik: 50 dakikadan kısa seansa 5, 90 dakikadan kısasına 10, uzununa 15 dakika."
+                                       FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Pencere önde değilken" FontSize="13" Margin="0,0,0,4"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowNotifications}">
+                                <TextBlock Text="Süre dolunca bildirim göster" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowMiniTimer}">
+                                <TextBlock Text="Küçük sayacı göster" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding UseShortcut}">
+                                <TextBlock Text="Ctrl+Alt+F9 ile başlat ve duraklat" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{Binding ShortcutNote}" FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{StaticResource ErrorTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShortcutNote}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
     </TabControl>
 </Window>

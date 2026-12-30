@@ -17,11 +17,14 @@ public class MainViewModel
             new XpRepository(database), new DayTotalsReader(_sessions, tasks, clock.LocalTimeZone), clock);
         TaskCompleter completer = new(database, clock.LocalTimeZone);
         SaveGuard guard = new(dialogs);
+        SettingsStore = new SettingsStore(new SettingsRepository(database), clock);
 
         Timer = new TimerViewModel(
-            _sessions, new SessionFinisher(database, clock.LocalTimeZone), tasks, completer, progress, guard, clock);
+            _sessions, new SessionFinisher(database, clock.LocalTimeZone), tasks, completer, progress, SettingsStore, guard, clock);
         Statistics = new StatisticsViewModel(new StatisticsReader(_sessions, clock.LocalTimeZone), clock);
         Tasks = new TasksViewModel(tasks, completer, progress, guard, dialogs, clock);
+
+        Settings = new SettingsViewModel(SettingsStore, guard);
 
         // Görevler ekranında yapılan değişiklik, sayaçtaki seçiciye ve özete de yansır.
         Tasks.Changed += Timer.ReloadTasks;
@@ -33,6 +36,10 @@ public class MainViewModel
     public TasksViewModel Tasks { get; }
 
     public StatisticsViewModel Statistics { get; }
+
+    public SettingsViewModel Settings { get; }
+
+    public SettingsStore SettingsStore { get; }
 
     /// <summary>Biten seanslar, en yeni başta.</summary>
     public ObservableCollection<HistoryItem> History { get; } = [];
