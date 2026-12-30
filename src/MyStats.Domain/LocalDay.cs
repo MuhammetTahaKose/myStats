@@ -12,6 +12,10 @@ public static class LocalDay
     /// <summary>Seansın yazıldığı gün: gece yarısını geçse bile başladığı gün.</summary>
     public static DateOnly Of(FocusSession session, TimeZoneInfo timeZone) => Of(session.StartedAt, timeZone);
 
+    /// <summary>Günün içinde bulunduğu haftanın ilk günü.</summary>
+    // DayOfWeek pazarı 0 sayar. Kaydırınca pazartesi 0, pazar 6 olur.
+    public static DateOnly GetMonday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
+
     /// <summary>Yerel günün başladığı an. Gün, sonraki günün başlangıcında biter.</summary>
     public static DateTimeOffset GetStart(DateOnly day, TimeZoneInfo timeZone)
     {

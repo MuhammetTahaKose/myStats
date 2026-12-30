@@ -29,7 +29,7 @@ public record Streak(int Days, bool IsRestDayUsed)
         // Bugün dahil değil: gün bitmeden kaçmış sayılmaz.
         PassMissedDays(until: today);
 
-        return new Streak(count, restDayWeek == GetMonday(today));
+        return new Streak(count, restDayWeek == LocalDay.GetMonday(today));
 
         // Seri bitince döngü durur. Böylece seri yokken geçen boş günler hak harcamaz
         // ve aylarca ara verilse bile en fazla birkaç adım atılır.
@@ -37,7 +37,7 @@ public record Streak(int Days, bool IsRestDayUsed)
         {
             while (count > 0 && nextDay < until)
             {
-                DateOnly week = GetMonday(nextDay);
+                DateOnly week = LocalDay.GetMonday(nextDay);
 
                 if (restDayWeek == week)
                 {
@@ -49,7 +49,4 @@ public record Streak(int Days, bool IsRestDayUsed)
             }
         }
     }
-
-    // DayOfWeek pazarı 0 sayar. Kaydırınca pazartesi 0, pazar 6 olur.
-    private static DateOnly GetMonday(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 }
