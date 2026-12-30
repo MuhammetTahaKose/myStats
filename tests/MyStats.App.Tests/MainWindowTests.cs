@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using MyStats.Domain;
@@ -11,21 +10,7 @@ namespace MyStats.App.Tests;
 public class MainWindowTests
 {
     [Fact]
-    public void Window_LoadsEveryScreen()
-    {
-        // WPF öğeleri yalnızca STA türündeki bir iş parçacığında (thread) oluşturulabilir, xUnit'inkiler öyle değildir.
-        Exception? error = null;
-        Thread thread = new(() => error = Record.Exception(OpenScreens));
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        // Hatayı kendi satır numaralarıyla yeniden fırlatır.
-        if (error != null)
-        {
-            ExceptionDispatchInfo.Throw(error);
-        }
-    }
+    public void Window_LoadsEveryScreen() => Sta.Run(OpenScreens);
 
     private static void OpenScreens()
     {
