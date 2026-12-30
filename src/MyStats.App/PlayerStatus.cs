@@ -9,24 +9,29 @@ namespace MyStats.App;
 /// <remarks>MainWindow.xaml bu özellikleri adlarıyla okur: {Binding LevelText} gibi.</remarks>
 public class PlayerStatus
 {
-    public PlayerStatus(XpSnapshot xp, DateOnly today)
+    /// <param name="summary">Seans yeni bittiyse sonucu, yoksa null.</param>
+    public PlayerStatus(XpSnapshot xp, DateOnly today, SessionSummary? summary)
     {
         LevelProgress level = LevelProgress.FromTotalXp(xp.TotalXp);
         Streak streak = Streak.FromWorkedDays(xp.WorkedDays, today);
 
         LevelText = $"Seviye {level.Level}";
         XpText = $"{level.XpIntoLevel} / {level.XpIntoLevel + level.XpToNextLevel} XP";
-        LevelRatio = level.Ratio;
+        LevelRatio = summary?.OldRatio ?? level.Ratio;
         StreakText = $"{streak.Days} gün";
         StreakNote = DescribeStreak(streak, isTodayWorked: xp.WorkedDays.Contains(today));
         NextStepText = DescribeNextStep(level, xp.TotalXp);
+        RewardText = summary == null ? "" : DescribeReward(summary);
+        LevelUpText = summary is { IsLevelUp: true } ? $"{level.Level}. seviyeye ulaştın" : "";
     }
 
     public string LevelText { get; }
 
     public string XpText { get; }
 
-    /// <summary>Seviye çubuğunun dolu kısmı, 0 ile 1 arası.</summary>
+    /// <summary>
+    /// Seviye çubuğunun beyaz kısmı, 0 ile 1 arası. Özet gösterilirken yalnızca eski XP'dir, yenisi kırmızı çizilir.
+    /// </summary>
     public double LevelRatio { get; }
 
     public string StreakText { get; }
@@ -35,6 +40,24 @@ public class PlayerStatus
     public string StreakNote { get; }
 
     public string NextStepText { get; }
+
+    /// <summary>Kazanılan XP'nin nereden geldiği. Özet yoksa boştur.</summary>
+    public string RewardText { get; }
+
+    /// <summary>Seviye atlandıysa yeni seviye, atlanmadıysa boş.</summary>
+    public string LevelUpText { get; }
+
+    private static string DescribeReward(SessionSummary summary)
+    {
+        if (summary.GainedXp == 0)
+        {
+            return $"XP için en az {XpRules.MinWorkedForXp.TotalMinutes} dakika çalışmak gerekir";
+        }
+
+        return summary.StreakXp == 0
+            ? $"Odak {summary.FocusXp}"
+            : $"Odak {summary.FocusXp}, günün serisi {summary.StreakXp}";
+    }
 
     private static string DescribeStreak(Streak streak, bool isTodayWorked)
     {
@@ -46,7 +69,7 @@ public class PlayerStatus
 
         return (isTodayWorked, streak.IsRestDayUsed) switch
         {
-            (true, true) => "Bugün tamam, bu haftanın dinlenmesi kullanıldı",
+            (true, true) => "Bugün tamam, dinlenme kullanıldı",
             (true, false) => "Bugün tamam",
             (false, true) => "Bu haftanın dinlenmesi kullanıldı",
             (false, false) => "",

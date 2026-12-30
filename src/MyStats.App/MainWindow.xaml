@@ -8,6 +8,18 @@
         FontFamily="Segoe UI" FontSize="15"
         SizeChanged="Window_SizeChanged">
 
+    <Window.Resources>
+        <!-- Seviye atlanınca halkadan dışarı yayılan tek dalga. Storyboard, birden çok hareketi birlikte başlatır. -->
+        <Storyboard x:Key="LevelUpWave">
+            <DoubleAnimation Storyboard.TargetName="WaveRing" Storyboard.TargetProperty="Opacity"
+                             From="0.8" To="0" Duration="0:0:0.9" />
+            <DoubleAnimation Storyboard.TargetName="WaveScale" Storyboard.TargetProperty="ScaleX"
+                             From="1" To="1.5" Duration="0:0:0.9" />
+            <DoubleAnimation Storyboard.TargetName="WaveScale" Storyboard.TargetProperty="ScaleY"
+                             From="1" To="1.5" Duration="0:0:0.9" />
+        </Storyboard>
+    </Window.Resources>
+
     <!-- Ekran değiştirmek yalnızca görünen ekranı değiştirir, süren seans etkilenmez. -->
     <TabControl x:Name="Screens" Style="{StaticResource ScreenTabs}" SelectionChanged="Screens_SelectionChanged">
 
@@ -30,6 +42,14 @@
                             <!-- Eksi kenar boşluğu parıltıyı halkanın dışına taşırır, sütunun ölçüsü değişmez. -->
                             <Ellipse x:Name="Glow" Margin="-270" Opacity="0.5" IsHitTestVisible="False"
                                      Fill="{StaticResource GlowBrush}" />
+
+                            <Ellipse x:Name="WaveRing" Opacity="0" IsHitTestVisible="False"
+                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="3"
+                                     RenderTransformOrigin="0.5,0.5">
+                                <Ellipse.RenderTransform>
+                                    <ScaleTransform x:Name="WaveScale" />
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
 
                             <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen kırmızı daire -->
                             <Ellipse Stroke="{StaticResource RingTrackBrush}" StrokeThickness="10" />
@@ -55,7 +75,7 @@
 
                         <!-- Yüksekliği sabittir: içindekiler değişince halka yerinden oynamaz. -->
                         <Grid Height="176" Margin="0,20,0,0">
-                            <StackPanel>
+                            <StackPanel x:Name="SessionPanel">
                                 <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
                                 <StackPanel x:Name="DurationPanel" Margin="0,0,0,8">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -80,8 +100,6 @@
                                             Style="{StaticResource PrimaryButton}" Click="ResumeButton_Click" />
                                     <Button x:Name="EndButton" Content="Bitir"
                                             Style="{StaticResource SecondaryButton}" Click="EndButton_Click" />
-                                    <Button x:Name="NewSessionButton" Content="Yeni seans"
-                                            Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
                                 </StackPanel>
 
                                 <!-- Yalnızca hazır ekranında görünür: sıradaki adımı tek cümleyle söyler. -->
@@ -89,6 +107,24 @@
                                            Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap"
                                            Foreground="{StaticResource MutedTextBrush}" />
                             </StackPanel>
+
+                            <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
+                            <DockPanel x:Name="SummaryPanel">
+                                <Button DockPanel.Dock="Bottom" Content="Yeni seans" HorizontalAlignment="Center"
+                                        Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
+                                <StackPanel>
+                                    <TextBlock x:Name="GainedXpText" FontSize="40" FontWeight="SemiBold"
+                                               LineHeight="46" LineStackingStrategy="BlockLineHeight"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding RewardText}" FontSize="13" HorizontalAlignment="Center"
+                                               Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock x:Name="LevelUpLine" Text="{Binding LevelUpText}" FontWeight="SemiBold"
+                                               Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding NextStepText}" FontSize="13" Margin="0,4,0,0"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </DockPanel>
                         </Grid>
 
                     </StackPanel>
@@ -114,8 +150,12 @@
                                    Foreground="{StaticResource MutedTextBrush}" />
                     </DockPanel>
 
+                    <!-- Üst üste iki çubuk: altta yeni XP (kırmızı), üstünde eski XP (beyaz, zemini saydam). -->
+                    <ProgressBar x:Name="NewXpBar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                 Style="{StaticResource ThinProgressBar}" Focusable="False"
+                                 Foreground="{StaticResource AccentBrush}" />
                     <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
-                                 Style="{StaticResource ThinProgressBar}"
+                                 Style="{StaticResource ThinProgressBar}" Background="Transparent"
                                  AutomationProperties.Name="Seviye ilerlemesi"
                                  Value="{Binding LevelRatio, Mode=OneWay}" />
 
@@ -126,7 +166,7 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                     </DockPanel>
 
-                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding StreakNote}" FontSize="13"
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding StreakNote}" FontSize="13" MinHeight="18"
                                Margin="0,4,0,0" TextAlignment="Right" TextWrapping="Wrap"
                                Foreground="{StaticResource MutedTextBrush}" />
                 </Grid>

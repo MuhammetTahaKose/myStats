@@ -17,7 +17,7 @@ public class HistoryItem
 
         // Veritabanındaki an UTC'dir, kullanıcıya kendi saatiyle gösterilir.
         StartedAtText = session.StartedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", Turkish);
-        WorkedText = FormatWorked(session.GetWorked(endedAt));
+        WorkedText = DurationText.Format(session.GetWorked(endedAt));
         IsCompleted = session.IsFinished(endedAt);
         ResultText = IsCompleted ? "Tamamlandı" : "Erken bitti";
     }
@@ -30,18 +30,4 @@ public class HistoryItem
     public bool IsCompleted { get; }
 
     public string ResultText { get; }
-
-    private static string FormatWorked(TimeSpan worked)
-    {
-        // Aşağı yuvarlanır: 24 dakika 59 saniyede bitirilen seans 25 dakika görünmez.
-        int hours = (int)worked.TotalHours;
-        int minutes = worked.Minutes;
-
-        if (hours == 0)
-        {
-            return $"{minutes} dk";
-        }
-
-        return minutes == 0 ? $"{hours} sa" : $"{hours} sa {minutes} dk";
-    }
 }
