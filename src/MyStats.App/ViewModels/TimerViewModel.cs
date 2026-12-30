@@ -14,7 +14,6 @@ namespace MyStats.App;
 /// </remarks>
 public class TimerViewModel : ObservableObject
 {
-    private const int DefaultMinutes = 25;
     private const int MinMinutes = 1;
     private const int MaxMinutes = 180;
 
@@ -116,7 +115,24 @@ public class TimerViewModel : ObservableObject
     /// <summary>Halkanın dolu kısmı, 0 ile 1 arası.</summary>
     public double RingProgress { get; private set => Set(ref field, value); }
 
-    /// <summary>Süre kutusundaki metin. Ekran bu özelliğe yazar, bu yüzden geçersiz bir metin de olabilir.</summary>
+    /// <summary>Seçilen süre. Seans bitince de korunur.</summary>
+    public DurationChoice Duration
+    {
+        get;
+        set
+        {
+            if (Set(ref field, value))
+            {
+                Notify(nameof(IsCustomDuration));
+                ErrorText = "";
+                Update();
+            }
+        }
+    } = DurationChoice.Short;
+
+    public bool IsCustomDuration => Duration == DurationChoice.Custom;
+
+    /// <summary>Özel sürenin kutusundaki metin. Ekran bu özelliğe yazar, bu yüzden geçersiz bir metin de olabilir.</summary>
     public string MinutesText
     {
         get;
@@ -128,7 +144,7 @@ public class TimerViewModel : ObservableObject
                 Update();
             }
         }
-    } = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
+    } = "25";
 
     public string ErrorText { get; private set => Set(ref field, value); } = "";
 
@@ -427,6 +443,19 @@ public class TimerViewModel : ObservableObject
 
     private bool TryReadMinutes(out int minutes)
     {
+        switch (Duration)
+        {
+            case DurationChoice.Short:
+                minutes = 25;
+                return true;
+            case DurationChoice.Medium:
+                minutes = 50;
+                return true;
+            case DurationChoice.Long:
+                minutes = 90;
+                return true;
+        }
+
         // NumberStyles.None yalnızca rakam kabul eder: "-5" ve "2,5" geçersizdir.
         bool isNumber = int.TryParse(
             MinutesText.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out minutes);

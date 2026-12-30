@@ -125,7 +125,7 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName == nameof(TasksViewModel.IsEditing) && _tasks.IsEditing)
         {
-            FocusTaskTitle();
+            FocusText(TaskTitleBox);
         }
     }
 
@@ -134,15 +134,15 @@ public partial class MainWindow : Window
     {
         if (e.Action == NotifyCollectionChangedAction.Remove)
         {
-            FocusTaskTitle();
+            FocusText(TaskTitleBox);
         }
     }
 
     // BeginInvoke: şu anki tıklama bitip form dolduktan sonra çalışır.
-    private void FocusTaskTitle() => Dispatcher.BeginInvoke(() =>
+    private void FocusText(TextBox box) => Dispatcher.BeginInvoke(() =>
     {
-        TaskTitleBox.Focus();
-        TaskTitleBox.SelectAll();
+        box.Focus();
+        box.SelectAll();
     });
 
     private void Timer_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -151,6 +151,11 @@ public partial class MainWindow : Window
         {
             case nameof(TimerViewModel.State):
                 ShowState();
+                break;
+
+            // Özel seçilince dakika hemen yazılabilsin.
+            case nameof(TimerViewModel.IsCustomDuration) when _timer.IsCustomDuration:
+                FocusText(MinutesBox);
                 break;
 
             // Özet açıkken görev tamamlandı veya geri alındı.
