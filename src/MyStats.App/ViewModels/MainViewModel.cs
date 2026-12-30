@@ -25,6 +25,7 @@ public class MainViewModel
         Tasks = new TasksViewModel(tasks, completer, progress, guard, dialogs, clock);
 
         Settings = new SettingsViewModel(SettingsStore, guard, dialogs, autoStart);
+        Backup = new BackupViewModel(database, Timer, dialogs, clock);
 
         // Görevler ekranında yapılan değişiklik, sayaçtaki seçiciye ve özete de yansır.
         Tasks.Changed += Timer.ReloadTasks;
@@ -40,6 +41,8 @@ public class MainViewModel
     public SettingsViewModel Settings { get; }
 
     public SettingsStore SettingsStore { get; }
+
+    public BackupViewModel Backup { get; }
 
     /// <summary>Biten seanslar, en yeni başta.</summary>
     public ObservableCollection<HistoryItem> History { get; } = [];

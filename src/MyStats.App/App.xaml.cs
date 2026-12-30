@@ -20,6 +20,8 @@ public partial class App : Application
     private SingleInstance? _instance;
     private TrayIcon? _trayIcon;
     private GlobalShortcut? _shortcut;
+    private MainWindow? _window;
+    private MiniTimerWindow? _miniTimer;
 
     // Çıkarken veya Windows kapanırken pencere tepsiye saklanmaz.
     private bool _isExiting;
@@ -39,6 +41,25 @@ public partial class App : Application
             return;
         }
 
+        if (OpenRecords() is not { } viewModel)
+        {
+            return;
+        }
+
+        CreateWindow(viewModel);
+
+        // Windows ile birlikte başladıysa pencere açılmaz, uygulama tepside bekler.
+        if (!e.Args.Contains(AutoStart.TrayArgument))
+        {
+            _window!.Show();
+        }
+
+        _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(() => _window!.BringToFront()));
+    }
+
+    /// <summary>Veritabanını hazırlar ve view model'leri kurar. Açılamazsa nedenini söyler, uygulamayı kapatır ve null döner.</summary>
+    private MainViewModel? OpenRecords()
+    {
         // LocalApplicationData, Windows'ta %LOCALAPPDATA% klasörüdür.
         string databasePath = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -47,7 +68,6 @@ public partial class App : Application
 
         // Bilgisayarın saati. Testler view model'lere bunun yerine sahte bir saat verir.
         TimeProvider clock = TimeProvider.System;
-        MainViewModel viewModel;
 
         try
         {
@@ -56,7 +76,7 @@ public partial class App : Application
 
             // v0.2.0 ile biten seansların XP'si yoktur, burada bir kez tamamlanır.
             new SessionFinisher(database, clock.LocalTimeZone).AwardMissing(clock.GetUtcNow());
-            viewModel = new MainViewModel(
+            return new MainViewModel(
                 database, clock, new MessageBoxDialogs(), new AutoStart(DataFolderName, Environment.ProcessPath!));
         }
         catch (Exception error)
@@ -70,13 +90,20 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
-            return;
+            return null;
         }
+    }
 
+    /// <summary>Pencereyi, tepsi simgesini ve küçük sayacı verilen kayıtlara bağlar.</summary>
+    private void CreateWindow(MainViewModel viewModel)
+    {
         // Pencere, ihtiyacı olan nesneyi kendisi oluşturmaz, buradan alır (dependency injection).
         MainWindow window = new(viewModel);
 
+        _window = window;
+
         // Pencere saklanınca uygulama çalışır, kapanınca biter.
+        MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         _trayIcon = new TrayIcon(
             viewModel.Timer, open: window.BringToFront, toggle: () => ToggleSession(viewModel.Timer, window), exit: Quit);
@@ -89,19 +116,36 @@ public partial class App : Application
             }
         };
         window.Closing += (_, e) => KeepInTray(viewModel.Timer, window, e);
-        // Windows ile birlikte başladıysa pencere açılmaz, uygulama tepside bekler.
-        if (!e.Args.Contains(AutoStart.TrayArgument))
-        {
-            window.Show();
-        }
+        viewModel.Backup.Restored += ShowRestoredRecords;
 
         UpdateShortcut(viewModel, window);
         viewModel.SettingsStore.PropertyChanged += (_, _) => UpdateShortcut(viewModel, window);
 
         // Kendi görünme koşulunu kendisi izler.
-        _ = new MiniTimerWindow(viewModel.Timer, viewModel.SettingsStore, window);
+        _miniTimer = new MiniTimerWindow(viewModel.Timer, viewModel.SettingsStore, window);
+    }
 
-        _instance.WhenAskedToShow(() => Dispatcher.BeginInvoke(window.BringToFront));
+    // Eski pencere, sayaç ve listeler önceki kayıtları tutar. Tek tek yenilemek yerine hepsi baştan kurulur.
+    private void ShowRestoredRecords()
+    {
+        MainWindow old = _window!;
+        MiniTimerWindow oldMiniTimer = _miniTimer!;
+
+        if (OpenRecords() is not { } viewModel)
+        {
+            return;
+        }
+
+        _trayIcon!.Dispose();
+        _shortcut?.Dispose();
+        _shortcut = null;
+
+        CreateWindow(viewModel);
+        _window!.TakePlaceOf(old);
+        viewModel.Backup.ResultText = "Yedek geri yüklendi. Önceki kayıtların kopyası \"yedekler\" klasöründe.";
+        _window.Show();
+        oldMiniTimer.Close();
+        old.Close();
     }
 
     // Seans sürerken pencereyi kapatmak seansı bitirmez, uygulama tepside kalır.
