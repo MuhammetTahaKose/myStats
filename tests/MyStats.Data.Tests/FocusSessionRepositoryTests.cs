@@ -155,6 +155,60 @@ public class FocusSessionRepositoryTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => _repository.Update(neverAdded, Start));
     }
 
+    [Fact]
+    public void ReopenedApp_RunningSessionKeepsCounting()
+    {
+        FocusSession session = AddSession(Start);
+
+        FocusSession? restored = ReopenRepository().GetActive();
+
+        // Uygulama 10 dakika kapalı kaldı, süre bu arada da aktı.
+        AssertSame(session, restored);
+        Assert.Equal(TimeSpan.FromMinutes(15), restored!.GetRemaining(At(10)));
+    }
+
+    [Fact]
+    public void ReopenedApp_PausedSessionStaysPausedAndCanResume()
+    {
+        FocusSession session = AddSession(Start);
+        session.Pause(At(10));
+        _repository.Update(session, At(10));
+
+        FocusSessionRepository reopened = ReopenRepository();
+        FocusSession restored = reopened.GetActive()!;
+
+        Assert.True(restored.IsPaused);
+        Assert.Equal(TimeSpan.FromMinutes(15), restored.GetRemaining(At(60)));
+
+        restored.Resume(At(60));
+        reopened.Update(restored, At(60));
+
+        Assert.Equal(TimeSpan.FromMinutes(14), ReopenRepository().GetActive()!.GetRemaining(At(61)));
+    }
+
+    [Fact]
+    public void ReopenedApp_SessionExpiredWhileClosed_EndsWhenTimeRanOut()
+    {
+        AddSession(Start);
+
+        FocusSessionRepository reopened = ReopenRepository();
+        FocusSession restored = reopened.GetActive()!;
+        restored.End(At(300));
+        reopened.Update(restored, At(300));
+
+        Assert.Null(reopened.GetActive());
+        Assert.Equal(At(25), Assert.Single(reopened.GetFinished()).EndedAt);
+    }
+
+    // Uygulamayı kapatıp açmayı taklit eder: bellekteki nesneler yenidir, yalnızca dosya aynıdır.
+    private FocusSessionRepository ReopenRepository()
+    {
+        Database database = new(Path.Combine(_folder, "test.db"));
+        database.Prepare();
+
+        return new FocusSessionRepository(database);
+    }
+
     private static void AssertSame(FocusSession expected, FocusSession? actual)
     {
         Assert.NotNull(actual);
