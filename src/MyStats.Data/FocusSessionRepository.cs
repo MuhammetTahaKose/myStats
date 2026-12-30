@@ -119,6 +119,26 @@ public class FocusSessionRepository(Database database)
         return entries;
     }
 
+    /// <summary>Verilen aralıkta başlamış biten seanslar. from dahil, to hariçtir. Silinmiş olanlar gelmez.</summary>
+    public IReadOnlyList<FocusSession> GetFinishedStartedBetween(DateTimeOffset from, DateTimeOffset to)
+    {
+        const string sql =
+            $"""
+            SELECT {Columns}
+            FROM focus_sessions
+            WHERE ended_at IS NOT NULL AND deleted_at IS NULL
+              AND started_at >= $from AND started_at < $to
+            """;
+
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("$from", SqlText.FromMoment(from));
+        command.Parameters.AddWithValue("$to", SqlText.FromMoment(to));
+
+        return ReadSessions(command);
+    }
+
     /// <summary>Hiç XP satırı olmayan biten seanslar. Silinmiş olanlar gelmez.</summary>
     internal static IReadOnlyList<FocusSession> GetFinishedWithoutXp(SqliteTransaction transaction)
     {

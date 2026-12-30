@@ -5,15 +5,16 @@ using MyStats.Domain;
 namespace MyStats.App;
 
 /// <summary>
-/// Panodaki seviye, seri ve sıradaki adım: kayıtları ekranda okunacak yazılara çevirir (view model).
+/// Panodaki seviye, seri, bugün ve sıradaki adım: kayıtları ekranda okunacak yazılara çevirir (view model).
 /// </summary>
 /// <remarks>MainWindow.xaml bu özellikleri adlarıyla okur: {Binding LevelText} gibi.</remarks>
 public class PlayerStatus
 {
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
+    /// <param name="totals">Bugünün toplamları.</param>
     /// <param name="summary">Seans yeni bittiyse sonucu, yoksa null.</param>
-    public PlayerStatus(XpSnapshot xp, DateOnly today, SessionSummary? summary)
+    public PlayerStatus(XpSnapshot xp, DateOnly today, DayTotals totals, SessionSummary? summary)
     {
         LevelProgress level = LevelProgress.FromTotalXp(xp.TotalXp);
         Streak streak = Streak.FromWorkedDays(xp.WorkedDays, today);
@@ -23,6 +24,8 @@ public class PlayerStatus
         LevelRatio = summary?.OldRatio ?? level.Ratio;
         StreakText = $"{streak.Days} gün";
         StreakNote = DescribeStreak(streak, isTodayWorked: xp.WorkedDays.Contains(today));
+        TodayFocusText = DurationText.Format(totals.Focus);
+        TodayTasksText = totals.CompletedTasks.ToString(CultureInfo.InvariantCulture);
         NextStepText = DescribeNextStep(level, xp.TotalXp);
         RewardText = summary == null ? "" : DescribeReward(summary);
         LevelUpText = summary is { IsLevelUp: true } ? $"{level.Level}. seviyeye ulaştın" : "";
@@ -41,6 +44,12 @@ public class PlayerStatus
 
     /// <summary>Serinin altındaki açıklama. Söylenecek bir şey yoksa boştur.</summary>
     public string StreakNote { get; }
+
+    /// <summary>Bugün biten seansların toplam süresi.</summary>
+    public string TodayFocusText { get; }
+
+    /// <summary>Bugün tamamlanan görev sayısı.</summary>
+    public string TodayTasksText { get; }
 
     public string NextStepText { get; }
 

@@ -32,8 +32,6 @@ public class TimerViewModel : ObservableObject
     // Mola kendiliğinden bittiyse hazır ekranı bunu yazar.
     private bool _isBreakOver;
 
-    private DateOnly _shownDay;
-
     /// <param name="clock">Saat. Testler buraya ileri alınabilen sahte bir saat verir.</param>
     public TimerViewModel(
         FocusSessionRepository repository,
@@ -207,8 +205,6 @@ public class TimerViewModel : ObservableObject
 
     private DateTimeOffset Now => _clock.GetUtcNow();
 
-    private DateOnly Today => LocalDay.Of(Now, _clock.LocalTimeZone);
-
     /// <summary>
     /// Saniyede birkaç kez çağrılır. Süreyi saymaz, zaman damgasından yeniden okur.
     /// Süresi dolan seansı bitirir, uygulama kapalıyken dolduysa da.
@@ -229,14 +225,8 @@ public class TimerViewModel : ObservableObject
         Update();
     }
 
-    /// <summary>Uygulama gece yarısından sonra açık kaldıysa seriyi ve günü yeniler.</summary>
-    public void CheckDay()
-    {
-        if (Today != _shownDay)
-        {
-            ShowStatus();
-        }
-    }
+    /// <summary>Uygulama gece yarısından sonra açık kaldıysa seriyi ve bugünün toplamlarını yeniler.</summary>
+    public void CheckDay() => _progress.CheckDay();
 
     /// <summary>
     /// Görevleri yeniden okur. Görevler ekranında bir şey değişince çağrılır:
@@ -497,12 +487,7 @@ public class TimerViewModel : ObservableObject
 
     private void ShowStatus() => Status = CreateStatus();
 
-    private PlayerStatus CreateStatus()
-    {
-        _shownDay = Today;
-
-        return new PlayerStatus(_progress.Xp, _shownDay, Summary);
-    }
+    private PlayerStatus CreateStatus() => new(_progress.Xp, _progress.Day, _progress.Today, Summary);
 
     private bool TryReadMinutes(out int minutes)
     {
