@@ -12,7 +12,9 @@ namespace MyStats.Data;
 public class FocusSessionRepository(Database database)
 {
     // Okurken sütunlara sıra numarasıyla erişilir. Sıra, ReadSession metodundakiyle aynı olmalı.
-    private const string Columns = "id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at, task_id";
+    // Geçmişte tasks tablosu da okunduğu ve onun da id sütunu olduğu için id'nin tablosu yazılır.
+    private const string Columns =
+        "focus_sessions.id, planned_ticks, started_at, total_paused_ticks, paused_at, ended_at, task_id";
 
     /// <summary>Yeni seansı ekler.</summary>
     public void Add(FocusSession session, DateTimeOffset now)
@@ -88,18 +90,33 @@ public class FocusSessionRepository(Database database)
         return ReadSessions(sql).SingleOrDefault();
     }
 
-    /// <summary>Biten seansları en yeniden eskiye getirir. Silinmiş olanlar gelmez.</summary>
-    public IReadOnlyList<FocusSession> GetFinished()
+    /// <summary>Biten seansları görevlerinin adıyla, en yeniden eskiye getirir. Silinmiş seanslar gelmez.</summary>
+    public IReadOnlyList<HistoryEntry> GetHistory()
     {
+        // LEFT JOIN, görevi olmayan seansı da getirir, title o satırda NULL olur. JOIN yazılsaydı seans kaybolurdu.
+        // Silinen görev elenmez: seansın ne için yapıldığı geçmişte görünmeye devam eder.
         const string sql =
             $"""
-            SELECT {Columns}
+            SELECT {Columns}, tasks.title
             FROM focus_sessions
-            WHERE ended_at IS NOT NULL AND deleted_at IS NULL
+            LEFT JOIN tasks ON tasks.id = focus_sessions.task_id
+            WHERE ended_at IS NOT NULL AND focus_sessions.deleted_at IS NULL
             ORDER BY ended_at DESC
             """;
 
-        return ReadSessions(sql);
+        using SqliteConnection connection = database.OpenConnection();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = sql;
+
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<HistoryEntry> entries = [];
+
+        while (reader.Read())
+        {
+            entries.Add(new HistoryEntry(ReadSession(reader), reader.IsDBNull(7) ? null : reader.GetString(7)));
+        }
+
+        return entries;
     }
 
     /// <summary>Hiç XP satırı olmayan biten seanslar. Silinmiş olanlar gelmez.</summary>

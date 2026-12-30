@@ -1,4 +1,5 @@
 using System.Globalization;
+using MyStats.Data;
 using MyStats.Domain;
 
 namespace MyStats.App;
@@ -10,27 +11,33 @@ public class HistoryItem
     // Windows'un dili ne olursa olsun ay adları Türkçe yazılır.
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
-    public HistoryItem(FocusSession session)
+    public HistoryItem(HistoryEntry entry)
     {
+        FocusSession session = entry.Session;
         DateTimeOffset endedAt = session.EndedAt
-            ?? throw new ArgumentException("Bitmemiş seans geçmişte gösterilemez.", nameof(session));
+            ?? throw new ArgumentException("Bitmemiş seans geçmişte gösterilemez.", nameof(entry));
 
         // Veritabanındaki an UTC'dir, kullanıcıya kendi saatiyle gösterilir.
-        StartedAtText = session.StartedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", Turkish);
+        string startedAt = session.StartedAt.ToLocalTime().ToString("d MMM yyyy, HH:mm", Turkish);
         WorkedText = DurationText.Format(session.GetWorked(endedAt));
         IsCompleted = session.IsFinished(endedAt);
-        ResultText = IsCompleted ? "Tamamlandı" : "Erken bitti";
+        string result = IsCompleted ? "Tamamlandı" : "Erken bitti";
+
+        // Görev varsa satırın adı odur, tarih alt satıra iner. Görevsiz seansın adı tarihidir.
+        Title = entry.TaskTitle ?? startedAt;
+        DetailText = entry.TaskTitle == null ? result : $"{result}, {startedAt}";
     }
 
-    public string StartedAtText { get; }
+    /// <summary>Satırın ilk yazısı: görevin adı, görevsizse başlangıç tarihi.</summary>
+    public string Title { get; }
 
     public string WorkedText { get; }
 
     /// <summary>Seçilen sürenin tamamı çalışıldıysa doğru, seans erken bitirildiyse yanlış olur.</summary>
     public bool IsCompleted { get; }
 
-    public string ResultText { get; }
+    public string DetailText { get; }
 
     /// <summary>Ekran okuyucular satırı bu metinle okur.</summary>
-    public override string ToString() => $"{WorkedText}, {StartedAtText}, {ResultText}";
+    public override string ToString() => $"{WorkedText}, {Title}, {DetailText}";
 }

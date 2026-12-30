@@ -17,6 +17,7 @@ public class TaskItem(UserTask task) : ObservableObject
             {
                 Notify(nameof(Title));
                 Notify(nameof(SizeText));
+                Notify(nameof(XpText));
                 Notify(nameof(IsCompleted));
                 Notify(nameof(ToggleName));
             }
@@ -26,6 +27,8 @@ public class TaskItem(UserTask task) : ObservableObject
     public string Title => Task.Title;
 
     public string SizeText => TaskSizeText.FormatWithXp(Task.Size);
+
+    public string XpText => $"{XpRules.GetTaskXp(Task.Size)} XP";
 
     public bool IsCompleted => Task.IsCompleted;
 

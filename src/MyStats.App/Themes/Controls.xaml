@@ -345,6 +345,85 @@
         </Setter>
     </Style>
 
+    <!-- Açılan listenin satırı -->
+    <Style x:Key="PickerRow" TargetType="ComboBoxItem">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Frame" Padding="10,8" CornerRadius="6" Background="Transparent">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource RingTrackBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tek seçimli açılır liste. Kapalıyken seçili satırı, açılınca hepsini gösterir. -->
+    <Style x:Key="Picker" TargetType="ComboBox">
+        <Style.Resources>
+            <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
+        </Style.Resources>
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="MaxDropDownHeight" Value="260" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource PickerRow}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <Border x:Name="Frame" CornerRadius="8" BorderThickness="1"
+                                Background="{StaticResource CardBrush}"
+                                BorderBrush="{StaticResource ControlBorderBrush}" />
+                        <!-- Bütün kutuyu kaplayan görünmez düğme, listeyi açıp kapatır. -->
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border Background="Transparent" />
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <DockPanel Margin="13,0" IsHitTestVisible="False">
+                            <Path DockPanel.Dock="Right" Data="M 0,0 L 5,5 L 10,0" Margin="10,2,0,0"
+                                  VerticalAlignment="Center" Stroke="{StaticResource MutedTextBrush}" StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                            <ContentPresenter VerticalAlignment="Center"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+                        </DockPanel>
+                        <!-- Popup, pencerenin dışına taşabilen ayrı bir yüzeydir. -->
+                        <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
+                               IsOpen="{TemplateBinding IsDropDownOpen}">
+                            <Border Width="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                    Padding="5" CornerRadius="10" BorderThickness="1"
+                                    Background="{StaticResource CardBrush}"
+                                    BorderBrush="{StaticResource ControlBorderBrush}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource TextBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Geçmişteki bir satırın çerçevesi. İçini MainWindow.xaml'daki DataTemplate doldurur. -->
     <Style x:Key="HistoryRow" TargetType="ListBoxItem">
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />

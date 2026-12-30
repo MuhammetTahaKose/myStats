@@ -6,28 +6,41 @@ namespace MyStats.App;
 /// <summary>Pencerenin view model'i: ekranların view model'lerini kurar ve birbirine bağlar.</summary>
 public class MainViewModel
 {
+    private readonly FocusSessionRepository _sessions;
+
     /// <param name="database">Hazırlanmış (Prepare) veritabanı.</param>
     public MainViewModel(Database database, TimeProvider clock, IDialogs dialogs)
     {
-        FocusSessionRepository sessions = new(database);
+        _sessions = new FocusSessionRepository(database);
+        TaskRepository tasks = new(database);
+        TaskCompleter completer = new(database, clock.LocalTimeZone);
         PlayerProgress progress = new(new XpRepository(database));
         SaveGuard guard = new(dialogs);
 
         Timer = new TimerViewModel(
-            sessions, new SessionFinisher(database, clock.LocalTimeZone), progress, guard, clock);
-        Tasks = new TasksViewModel(
-            new TaskRepository(database), new TaskCompleter(database, clock.LocalTimeZone),
-            progress, guard, dialogs, clock);
-        History = new ObservableCollection<HistoryItem>(
-            sessions.GetFinished().Select(session => new HistoryItem(session)));
+            _sessions, new SessionFinisher(database, clock.LocalTimeZone), tasks, completer, progress, guard, clock);
+        Tasks = new TasksViewModel(tasks, completer, progress, guard, dialogs, clock);
 
-        Timer.SessionFinished += session => History.Insert(0, new HistoryItem(session));
+        // Görevler ekranında yapılan değişiklik, sayaçtaki seçiciye ve özete de yansır.
+        Tasks.Changed += Timer.ReloadTasks;
+        ReloadHistory();
     }
 
     public TimerViewModel Timer { get; }
 
     public TasksViewModel Tasks { get; }
 
-    /// <summary>Biten seanslar, en yeni başta. Eleman eklenince ekrana haber verir, satır kendiliğinden belirir.</summary>
-    public ObservableCollection<HistoryItem> History { get; }
+    /// <summary>Biten seanslar, en yeni başta.</summary>
+    public ObservableCollection<HistoryItem> History { get; } = [];
+
+    /// <summary>Geçmişi kayıtlardan yeniden okur. Ekran her açıldığında çağrılır, görevin yeni adı da böylece gelir.</summary>
+    public void ReloadHistory()
+    {
+        History.Clear();
+
+        foreach (HistoryEntry entry in _sessions.GetHistory())
+        {
+            History.Add(new HistoryItem(entry));
+        }
+    }
 }

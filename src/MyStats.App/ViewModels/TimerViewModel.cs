@@ -20,13 +20,14 @@ public class TimerViewModel : ObservableObject
 
     private readonly FocusSessionRepository _repository;
     private readonly SessionFinisher _finisher;
+    private readonly TaskRepository _tasks;
+    private readonly TaskCompleter _completer;
     private readonly PlayerProgress _progress;
     private readonly SaveGuard _guard;
     private readonly TimeProvider _clock;
 
-    // Ekranın durumu bu iki alandan çıkar. İkisi de null ise ekran hazırdır, aynı anda ikisi birden dolu olmaz.
+    // Ekranın durumu bununla Summary'den çıkar. İkisi de null ise ekran hazırdır, aynı anda ikisi birden dolu olmaz.
     private FocusSession? _session;
-    private SessionSummary? _summary;
 
     private DateOnly _shownDay;
 
@@ -34,12 +35,16 @@ public class TimerViewModel : ObservableObject
     public TimerViewModel(
         FocusSessionRepository repository,
         SessionFinisher finisher,
+        TaskRepository tasks,
+        TaskCompleter completer,
         PlayerProgress progress,
         SaveGuard guard,
         TimeProvider clock)
     {
         _repository = repository;
         _finisher = finisher;
+        _tasks = tasks;
+        _completer = completer;
         _progress = progress;
         _guard = guard;
         _clock = clock;
@@ -49,11 +54,14 @@ public class TimerViewModel : ObservableObject
         ResumeCommand = new RelayCommand(Resume);
         EndCommand = new RelayCommand(End);
         NewSessionCommand = new RelayCommand(StartOver);
+        ToggleTaskCommand = new RelayCommand(ToggleTask);
 
         // Önceki açılıştan yarım kalan seans, yoksa null.
         _session = repository.GetActive();
         _progress.PropertyChanged += (_, _) => ShowStatus();
         Status = CreateStatus();
+        ReloadTasks();
+        SelectTask(_session?.TaskId);
         Update();
     }
 
@@ -69,6 +77,9 @@ public class TimerViewModel : ObservableObject
     public ICommand EndCommand { get; }
 
     public ICommand NewSessionCommand { get; }
+
+    /// <summary>Özetteki görevi tamamlar, tamamlanmışsa geri alır.</summary>
+    public ICommand ToggleTaskCommand { get; }
 
     public TimerState State
     {
@@ -121,11 +132,34 @@ public class TimerViewModel : ObservableObject
 
     public string ErrorText { get; private set => Set(ref field, value); } = "";
 
+    /// <summary>Seçicinin satırları: "Görevsiz" ve açık görevler.</summary>
+    public IReadOnlyList<TaskChoice> TaskChoices { get; private set => Set(ref field, value); } = [];
+
+    /// <summary>Sıradaki seansın görevi.</summary>
+    public TaskChoice SelectedTask
+    {
+        get;
+        set
+        {
+            // Liste yenilenirken ComboBox bir an seçimsiz kalır ve null yazar, o an yok sayılır.
+            if (value != null)
+            {
+                Set(ref field, value);
+            }
+        }
+    } = TaskChoice.None;
+
+    /// <summary>Süren seansın görevinin adı, görevsizse boş.</summary>
+    public string SessionTaskTitle { get; private set => Set(ref field, value); } = "";
+
+    /// <summary>Özette tamamlanabilecek görev. Görevsiz seansta veya görev seanstan önce bittiyse null.</summary>
+    public TaskItem? SummaryTask { get; private set => Set(ref field, value); }
+
     /// <summary>Seviye, seri ve sıradaki adımın yazıları.</summary>
     public PlayerStatus Status { get; private set => Set(ref field, value); }
 
     /// <summary>Biten seansın sonucu, özet gösterilmiyorsa null.</summary>
-    public SessionSummary? Summary => _summary;
+    public SessionSummary? Summary { get; private set => Set(ref field, value); }
 
     private DateTimeOffset Now => _clock.GetUtcNow();
 
@@ -155,6 +189,68 @@ public class TimerViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Görevleri yeniden okur. Görevler ekranında bir şey değişince çağrılır:
+    /// duraklatılmış seansın görevi silinmiş, özetteki görev orada tamamlanmış olabilir.
+    /// </summary>
+    public void ReloadTasks()
+    {
+        IReadOnlyList<UserTask> tasks = _tasks.GetAll();
+        Guid? selected = SelectedTask.TaskId;
+        TaskChoices = [TaskChoice.None, .. tasks.Where(task => !task.IsCompleted).Select(TaskChoice.For)];
+        SelectTask(selected);
+
+        SessionTaskTitle = FindTask(tasks, _session?.TaskId)?.Title ?? "";
+
+        if (Summary != null)
+        {
+            UserTask? task = FindTask(tasks, SummaryTask?.Task.Id);
+            SummaryTask = task == null ? null : new TaskItem(task);
+
+            // Görev silinse de verdiği XP kalır, o zaman dökümdeki sayı değişmez.
+            int taskXp = task == null ? Summary.TaskXp : task.IsCompleted ? XpRules.GetTaskXp(task.Size) : 0;
+            Summary = Summary.WithTaskXp(taskXp, _progress.Xp.TotalXp);
+            ShowStatus();
+        }
+    }
+
+    private static UserTask? FindTask(IReadOnlyList<UserTask> tasks, Guid? id) =>
+        tasks.FirstOrDefault(task => task.Id == id);
+
+    /// <summary>Verilen görevi seçer. Görev artık açık değilse "Görevsiz" seçilir.</summary>
+    private void SelectTask(Guid? id)
+    {
+        SelectedTask = TaskChoices.FirstOrDefault(choice => choice.TaskId == id) ?? TaskChoice.None;
+
+        // Seçim aynı kalsa da haber verilir: listesi yenilenen ComboBox onu yeniden okumalı.
+        Notify(nameof(SelectedTask));
+    }
+
+    private void ToggleTask()
+    {
+        if (SummaryTask is not { } item)
+        {
+            return;
+        }
+
+        bool isSaved = _guard.Try(() =>
+        {
+            item.Task = item.IsCompleted ? _completer.Reopen(item.Task, Now) : _completer.Complete(item.Task, Now);
+            _progress.Reload();
+        });
+
+        if (isSaved)
+        {
+            ReloadTasks();
+
+            // Tamamlanınca seçiciden çıkan görev, geri alınınca yeniden seçili olur.
+            if (!item.IsCompleted)
+            {
+                SelectTask(item.Task.Id);
+            }
+        }
+    }
+
     private void Start()
     {
         if (!IsReady)
@@ -169,12 +265,13 @@ public class TimerViewModel : ObservableObject
         }
 
         DateTimeOffset now = Now;
-        FocusSession session = new(TimeSpan.FromMinutes(minutes), now);
+        FocusSession session = new(TimeSpan.FromMinutes(minutes), now, SelectedTask.TaskId);
 
         // Kaydedilemeyen seans başlatılmaz.
         if (_guard.Try(() => _repository.Add(session, now)))
         {
             _session = session;
+            SessionTaskTitle = session.TaskId == null ? "" : SelectedTask.Title;
             Update();
         }
     }
@@ -201,7 +298,8 @@ public class TimerViewModel : ObservableObject
 
     private void StartOver()
     {
-        _summary = null;
+        Summary = null;
+        SummaryTask = null;
         ShowStatus();
         Update();
     }
@@ -230,8 +328,9 @@ public class TimerViewModel : ObservableObject
     private void EndSession()
     {
         int totalXpBefore = _progress.Xp.TotalXp;
+        UserTask? task = null;
 
-        if (_session == null || !ChangeSession((session, now) => session.End(now), FinishAndReadXp))
+        if (_session == null || !ChangeSession((session, now) => session.End(now), FinishAndRead))
         {
             return;
         }
@@ -242,24 +341,26 @@ public class TimerViewModel : ObservableObject
         // 1 dakikadan kısa çalışılan seans geçmişe girmez ve özet göstermez, ekran başa döner.
         if (finished.BelongsInHistory)
         {
-            _summary = SessionSummary.Create(finished, totalXpBefore, _progress.Xp.TotalXp);
+            Summary = SessionSummary.Create(finished, totalXpBefore, _progress.Xp.TotalXp);
+            SummaryTask = task is { IsCompleted: false } ? new TaskItem(task) : null;
         }
 
         ShowStatus();
         Update();
 
-        if (_summary != null)
+        if (Summary != null)
         {
             SessionFinished?.Invoke(finished);
         }
-    }
 
-    // Okuma hata verirse seans bitmemiş gibi ekranda kalır ve düğmeye yeniden basılabilir.
-    // Finish tekrarlanınca ikinci kez XP yazmaz.
-    private void FinishAndReadXp(FocusSession session, DateTimeOffset now)
-    {
-        _finisher.Finish(session, now);
-        _progress.Reload();
+        // Okuma hata verirse seans bitmemiş gibi ekranda kalır ve düğmeye yeniden basılabilir.
+        // Finish tekrarlanınca ikinci kez XP yazmaz.
+        void FinishAndRead(FocusSession session, DateTimeOffset now)
+        {
+            _finisher.Finish(session, now);
+            _progress.Reload();
+            task = FindTask(_tasks.GetAll(), session.TaskId);
+        }
     }
 
     /// <summary>Durumu ve yazıları seansın o anki haline göre yeniden hesaplar.</summary>
@@ -273,13 +374,13 @@ public class TimerViewModel : ObservableObject
             TimerState.Running => "Odak",
             TimerState.Paused => "Duraklatıldı",
             TimerState.SaveFailed => "Kaydedilemedi",
-            TimerState.Summary => _summary!.IsCompleted ? "Tamamlandı" : "Erken bitti",
+            TimerState.Summary => Summary!.IsCompleted ? "Tamamlandı" : "Erken bitti",
             _ => "",
         };
 
-        if (_summary != null)
+        if (Summary != null)
         {
-            TimeText = DurationText.Format(_summary.Worked);
+            TimeText = DurationText.Format(Summary.Worked);
             RingProgress = 1;
         }
         else if (_session != null)
@@ -296,7 +397,7 @@ public class TimerViewModel : ObservableObject
 
     private TimerState GetState(DateTimeOffset now)
     {
-        if (_summary != null)
+        if (Summary != null)
         {
             return TimerState.Summary;
         }
@@ -321,7 +422,7 @@ public class TimerViewModel : ObservableObject
     {
         _shownDay = Today;
 
-        return new PlayerStatus(_progress.Xp, _shownDay, _summary);
+        return new PlayerStatus(_progress.Xp, _shownDay, Summary);
     }
 
     private bool TryReadMinutes(out int minutes)
