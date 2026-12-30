@@ -33,10 +33,10 @@ public class MainWindowTests
         app.AddTask("Ödev", TaskSize.Small);
         ShowEveryScreen(screens);
 
-        Assert.Equal(4, screens.Items.Count);
+        Assert.Equal(5, screens.Items.Count);
 
         // Küçük sayacın kaynak adları da burada denenmiş olur.
-        _ = new MiniTimerWindow(app.Timer, window);
+        _ = new MiniTimerWindow(app.Timer, app.Main.SettingsStore, window);
     }
 
     private static void ShowEveryScreen(TabControl screens)

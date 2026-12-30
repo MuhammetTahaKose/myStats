@@ -15,6 +15,7 @@ public partial class MiniTimerWindow : Window
     private const double TopGap = 12;
 
     private readonly TimerViewModel _timer;
+    private readonly SettingsStore _settings;
     private readonly MainWindow _main;
 
     // Kullanıcının bıraktığı yer. Pencere üstüne gelince genişler ve ekran kenarında içeri kayar,
@@ -24,16 +25,18 @@ public partial class MiniTimerWindow : Window
     // Sürüklerken farenin pencere içindeki yeri.
     private Point _grabbedAt;
 
-    public MiniTimerWindow(TimerViewModel timer, MainWindow main)
+    public MiniTimerWindow(TimerViewModel timer, SettingsStore settings, MainWindow main)
     {
         InitializeComponent();
         DataContext = timer;
         _timer = timer;
+        _settings = settings;
         _main = main;
 
         main.Activated += (_, _) => ShowOrHide();
         main.Deactivated += (_, _) => ShowOrHide();
         timer.PropertyChanged += Timer_PropertyChanged;
+        settings.PropertyChanged += (_, _) => ShowOrHide();
         SizeChanged += (_, _) => PutOnScreen();
         Pill.MouseLeftButtonDown += Pill_MouseLeftButtonDown;
         Pill.MouseMove += Pill_MouseMove;
@@ -61,7 +64,7 @@ public partial class MiniTimerWindow : Window
 
     private void ShowOrHide()
     {
-        if (_main.IsActive || !(_timer.IsRunning || _timer.IsPaused))
+        if (_main.IsActive || !_settings.Current.ShowMiniTimer || !(_timer.IsRunning || _timer.IsPaused))
         {
             Hide();
             return;

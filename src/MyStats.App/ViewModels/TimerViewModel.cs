@@ -22,6 +22,7 @@ public class TimerViewModel : ObservableObject
     private readonly TaskRepository _tasks;
     private readonly TaskCompleter _completer;
     private readonly PlayerProgress _progress;
+    private readonly SettingsStore _settings;
     private readonly SaveGuard _guard;
     private readonly TimeProvider _clock;
 
@@ -39,6 +40,7 @@ public class TimerViewModel : ObservableObject
         TaskRepository tasks,
         TaskCompleter completer,
         PlayerProgress progress,
+        SettingsStore settings,
         SaveGuard guard,
         TimeProvider clock)
     {
@@ -47,6 +49,7 @@ public class TimerViewModel : ObservableObject
         _tasks = tasks;
         _completer = completer;
         _progress = progress;
+        _settings = settings;
         _guard = guard;
         _clock = clock;
 
@@ -63,6 +66,7 @@ public class TimerViewModel : ObservableObject
         // Önceki açılıştan yarım kalan seans, yoksa null.
         _session = repository.GetActive();
         _progress.PropertyChanged += (_, _) => ShowStatus();
+        _settings.PropertyChanged += (_, _) => Notify(nameof(BreakText));
         Status = CreateStatus();
         ReloadTasks();
         SelectTask(_session?.TaskId);
@@ -224,7 +228,7 @@ public class TimerViewModel : ObservableObject
 
     /// <summary>Mola düğmesinin yazısı, örneğin "5 dk mola".</summary>
     public string BreakText =>
-        Summary == null ? "" : $"{DurationText.Format(Break.GetSuggestedDuration(Summary.Worked))} mola";
+        Summary == null ? "" : $"{DurationText.Format(_settings.Current.GetBreakDuration(Summary.Worked))} mola";
 
     private DateTimeOffset Now => _clock.GetUtcNow();
 
@@ -400,7 +404,7 @@ public class TimerViewModel : ObservableObject
             return;
         }
 
-        _break = new Break(Break.GetSuggestedDuration(Summary.Worked), Now);
+        _break = new Break(_settings.Current.GetBreakDuration(Summary.Worked), Now);
         StartOver();
     }
 
