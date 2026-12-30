@@ -14,15 +14,23 @@ public class FocusSession
     /// <summary>Bir seansın geçmişe girmesi için gereken en kısa çalışma.</summary>
     public static readonly TimeSpan MinWorkedForHistory = TimeSpan.FromMinutes(1);
 
+    /// <summary>Yeni bir seans başlatır ve ona yeni bir kimlik verir.</summary>
     public FocusSession(TimeSpan duration, DateTimeOffset now)
+        : this(Guid.NewGuid(), duration, now)
+    {
+    }
+
+    // İki yol da buradan geçer: yeni seans yeni kimlikle, geri yüklenen seans eski kimliğiyle.
+    private FocusSession(Guid id, TimeSpan duration, DateTimeOffset startedAt)
     {
         if (duration <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(duration), "Seans süresi sıfırdan büyük olmalı.");
         }
 
+        Id = id;
         Duration = duration;
-        StartedAt = now;
+        StartedAt = startedAt;
     }
 
     /// <summary>
@@ -30,6 +38,7 @@ public class FocusSession
     /// Değerler birlikte anlamlı değilse seans oluşturmaz, hata verir.
     /// </summary>
     public static FocusSession Restore(
+        Guid id,
         TimeSpan duration,
         DateTimeOffset startedAt,
         TimeSpan totalPaused,
@@ -60,13 +69,16 @@ public class FocusSession
         }
 
         // Sürenin sıfırdan büyük olduğunu constructor denetler.
-        return new FocusSession(duration, startedAt)
+        return new FocusSession(id, duration, startedAt)
         {
             TotalPaused = totalPaused,
             PausedAt = pausedAt,
             EndedAt = endedAt,
         };
     }
+
+    /// <summary>Seansı diğerlerinden ayıran kimlik (UUID). Seans boyunca değişmez.</summary>
+    public Guid Id { get; }
 
     public TimeSpan Duration { get; }
 
