@@ -1,5 +1,7 @@
 # myStats
 
+[![Testler](https://github.com/MuhammetTahaKose/myStats/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/MuhammetTahaKose/myStats/actions/workflows/tests.yml)
+
 Odak seanslarını ve görevleri XP, seviye ve seriye çeviren, çevrimdışı çalışan kişisel bir Windows uygulaması. C#, .NET 10 ve WPF ile yazılıyor.
 
 Sürümlerde neyin değiştiği [CHANGELOG.md](CHANGELOG.md) dosyasında, sıradaki işler [Issues](https://github.com/MuhammetTahaKose/myStats/issues) sayfasında.
@@ -164,6 +166,10 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
 Son komut `publish` klasörüne iki dosya yazar: .NET'i de içeren tek bir `.exe` ve kurulum dosyası. Kurulum dosyasını üreten [Inno Setup](https://jrsoftware.org/isinfo.php) ilk çalıştırmada aynı klasöre indirilir, bilgisayarına kurulmaz. Üretilen `.exe`, `dotnet run` komutundan farklı olarak gerçek veri klasörünü, `myStats` klasörünü kullanır.
+
+### 6. Otomatik testler
+
+Gönderilen her dal, GitHub'da temiz bir Windows bilgisayarında derlenir ve bütün testler çalıştırılır. Adımlar [tests.yml](.github/workflows/tests.yml) dosyasında, sonuçlar [Actions](https://github.com/MuhammetTahaKose/myStats/actions) sayfasındadır. En üstteki rozet (badge) `main` dalının son durumunu gösterir.
 
 ### Klasörler
 
