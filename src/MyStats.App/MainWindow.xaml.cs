@@ -1,252 +1,365 @@
-﻿using System.Collections.ObjectModel;
-using System.Globalization;
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using Microsoft.Data.Sqlite;
-using MyStats.Data;
 using MyStats.Domain;
 
 namespace MyStats.App;
 
 /// <summary>
-/// Sayaç ve geçmiş ekranı. Süreyi kendisi hesaplamaz: FocusSession'a sorar ve sonucu gösterir.
+/// Ana pencere. Yalnızca görünümle ilgilenir: pencere boyutuna göre yerleşim ve hareketler.
+/// Ne gösterileceğine ve düğmelerin ne yapacağına MainViewModel karar verir, XAML onu Binding ile okur.
 /// </summary>
-/// <remarks>
-/// Seans her değiştiğinde hemen kaydedilir, kapanış beklenmez: zorla kapatılan uygulamada kapanış kodu çalışmaz.
-/// </remarks>
 public partial class MainWindow : Window
 {
-    private const int DefaultMinutes = 25;
-    private const int MinMinutes = 1;
-    private const int MaxMinutes = 180;
+    // Pencere bundan genişse geniş pano, darsa tek sütun görünür.
+    private const double WideLayoutMinWidth = 840;
+
+    // Dar ve bundan kısa pencerede halka küçülür, yoksa altındaki yazılar okunmayacak kadar küçülürdü.
+    private const double ShortLayoutMaxHeight = 600;
+
+    private const int FadeMilliseconds = 250;
+    private const int ScreenChangeMilliseconds = 150;
+    private const int RewardMilliseconds = 600;
+    private const double DimGlowOpacity = 0.5;
+
+    // Animasyon yalnızca dependency property'leri değiştirebilir, bu yüzden iki değer böyle tanımlanır.
+    // Değer her değiştiğinde yanındaki metot çalışır ve ekranı yeniler.
+    private static readonly DependencyProperty RingProgressProperty = DependencyProperty.Register(
+        "RingProgress", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (window, _) => ((MainWindow)window).DrawRing()));
+
+    private static readonly DependencyProperty ShownXpProperty = DependencyProperty.Register(
+        "ShownXp", typeof(double), typeof(MainWindow),
+        new PropertyMetadata(0.0, (window, _) => ((MainWindow)window).DrawGainedXp()));
 
     // Süreyi saymaz, yalnızca ekranı saniyede 5 kez yeniler.
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly DispatcherTimer _refreshTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
-    private readonly FocusSessionRepository _repository;
+    // Uygulama gece yarısından sonra açık kalırsa seri ve "bugün" bilgisi yenilensin diye.
+    private readonly DispatcherTimer _dayTimer = new() { Interval = TimeSpan.FromSeconds(30) };
 
-    // Listeye eleman eklenince ekrana haber verir, satır kendiliğinden belirir. En yeni seans baştadır.
-    private readonly ObservableCollection<HistoryItem> _history;
+    private readonly MainViewModel _viewModel;
+    private readonly TimerViewModel _timer;
+    private readonly TasksViewModel _tasks;
+    private readonly FrameworkElement _navigationBar;
 
-    // Seans yoksa null olur, ekran "Hazır" durumundadır.
-    private FocusSession? _session;
+    // Seans sürerken dikkat dağıtan parçalar gizlidir. null: ekran daha hiç çizilmedi.
+    private bool? _isFocusMode;
 
-    /// <param name="repository">Seansların kaydedileceği yer.</param>
-    /// <param name="activeSession">Önceki açılıştan yarım kalan seans, yoksa null.</param>
-    /// <param name="finishedSessions">Geçmişte gösterilecek seanslar, en yeniden eskiye.</param>
-    public MainWindow(
-        FocusSessionRepository repository,
-        FocusSession? activeSession,
-        IReadOnlyList<FocusSession> finishedSessions)
+    private bool? _isGlowStrong;
+
+    // Özette en son gösterilen seviye. Görev tamamlanınca seviyenin değişip değişmediği buradan anlaşılır.
+    private int _shownLevel;
+
+    public MainWindow(MainViewModel viewModel)
     {
         InitializeComponent();
 
-        _repository = repository;
-        _session = activeSession;
-        _history = new ObservableCollection<HistoryItem>(
-            finishedSessions.Select(session => new HistoryItem(session)));
-        HistoryList.ItemsSource = _history;
-        _timer.Tick += Timer_Tick;
-        MinutesBox.Text = DefaultMinutes.ToString(CultureInfo.InvariantCulture);
+        // XAML'daki bütün Binding'ler bu nesneden başlar.
+        DataContext = viewModel;
+        _viewModel = viewModel;
+        _timer = viewModel.Timer;
+        _tasks = viewModel.Tasks;
 
-        // Süresi uygulama kapalıyken dolan seans burada biter, bu yüzden liste daha önce hazırlanır.
-        Refresh();
+        // Küçük ekranda pencere görünen alandan taşmasın.
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        ApplyLayout(new Size(Width, Height));
+
+        // Çubuk stilin içinde tanımlıdır, stil uygulanmadan bulunamaz.
+        Screens.ApplyTemplate();
+        _navigationBar = (FrameworkElement)Screens.Template.FindName("NavigationBar", Screens);
+
+        _timer.PropertyChanged += Timer_PropertyChanged;
+        _timer.SessionFinished += _ => PlaySummary(_timer.Summary!, isNew: true);
+        _tasks.PropertyChanged += Tasks_PropertyChanged;
+        _tasks.Items.CollectionChanged += Tasks_CollectionChanged;
+
+        // Sonuç yazısı kartın en altındadır, ekranın dışında kalabilir. Loaded: yazı yerleştikten sonra kaydırılır.
+        viewModel.Backup.PropertyChanged += (_, _) =>
+            Dispatcher.InvokeAsync(BackupCard.BringIntoView, DispatcherPriority.Loaded);
+
+        _refreshTimer.Tick += (_, _) => _timer.Tick();
+        _dayTimer.Tick += (_, _) => _timer.CheckDay();
+        _dayTimer.Start();
+
+        Motion.Set(this, RingProgressProperty, _timer.RingProgress);
+        ShowState();
+
+        // Süresi uygulama kapalıyken dolan seans burada biter. Pencere artık dinlediği için özeti de görünür.
+        _timer.Tick();
     }
 
-    private void Timer_Tick(object? sender, EventArgs e) => Refresh();
-
-    private void MinutesBox_TextChanged(object sender, TextChangedEventArgs e)
+    /// <summary>Yedek geri yüklenince eski pencerenin yerine, aynı yerde ve aynı ekranda açılır.</summary>
+    public void TakePlaceOf(MainWindow old)
     {
-        ErrorText.Text = "";
-        UpdateScreen();
+        Rect place = old.RestoreBounds;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        (Left, Top, Width, Height) = (place.Left, place.Top, place.Width, place.Height);
+        WindowState = old.WindowState;
+        SettingsScreen.IsSelected = true;
     }
 
-    private void StartButton_Click(object sender, RoutedEventArgs e)
+    // Çalışan bir DispatcherTimer, kapanan pencereyi ve onun eski kayıtlarını bellekte tutardı.
+    protected override void OnClosed(EventArgs e)
     {
-        if (!TryReadMinutes(out int minutes))
+        _refreshTimer.Stop();
+        _dayTimer.Stop();
+        base.OnClosed(e);
+    }
+
+    /// <summary>Pencereyi gösterir ve öne getirir, küçültülmüşse geri açar.</summary>
+    public void BringToFront()
+    {
+        Show();
+
+        if (WindowState == WindowState.Minimized)
         {
-            ErrorText.Text = $"{MinMinutes} ile {MaxMinutes} arasında bir tam sayı yazın.";
+            // Normal yapmak yetmezdi: ekranı kaplayan pencere eski boyutuna dönmeli.
+            SystemCommands.RestoreWindow(this);
+        }
+
+        Activate();
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyLayout(e.NewSize);
+
+    private void Screens_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Geçmiş listesinde satır seçmek de bu olayı üretir, o zaman ekran değişmemiştir.
+        // İlk seçim pencere kurulurken olur, o sırada çubuk henüz bulunmamıştır.
+        if (e.OriginalSource != Screens || _navigationBar == null)
+        {
             return;
         }
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        FocusSession session = new(TimeSpan.FromMinutes(minutes), now);
-
-        // Kaydedilemeyen seans başlatılmaz.
-        if (TrySave(() => _repository.Add(session, now)))
+        if (Screens.Template.FindName("PART_SelectedContentHost", Screens) is UIElement screen)
         {
-            _session = session;
-            Refresh();
+            screen.BeginAnimation(OpacityProperty, null);
+            screen.Opacity = 0;
+            Motion.Animate(screen, OpacityProperty, to: 1, ScreenChangeMilliseconds);
+        }
+
+        if (TasksScreen.IsSelected)
+        {
+            _tasks.Reload();
+        }
+        else if (StatisticsScreen.IsSelected)
+        {
+            _viewModel.Statistics.Reload();
+        }
+        else if (HistoryScreen.IsSelected)
+        {
+            _viewModel.ReloadHistory();
+        }
+        else if (SettingsScreen.IsSelected)
+        {
+            _viewModel.Settings.Reload();
+        }
+
+        ShowState();
+    }
+
+    // Kalem düğmesine basınca düzenlenecek yazı hazır beklesin.
+    private void Tasks_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TasksViewModel.IsEditing) && _tasks.IsEditing)
+        {
+            FocusText(TaskTitleBox);
         }
     }
 
-    private void PauseButton_Click(object sender, RoutedEventArgs e)
+    // Silinen satırla birlikte klavye odağı da kaybolurdu, forma geri verilir.
+    private void Tasks_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        ChangeSession((session, now) => session.Pause(now));
-        Refresh();
-    }
-
-    private void ResumeButton_Click(object sender, RoutedEventArgs e)
-    {
-        ChangeSession((session, now) => session.Resume(now));
-        Refresh();
-    }
-
-    private void EndButton_Click(object sender, RoutedEventArgs e)
-    {
-        // Kaydedilemezse seans ekranda kalır, düğmeye yeniden basılabilir.
-        if (EndSession())
+        if (e.Action == NotifyCollectionChangedAction.Remove)
         {
-            ReturnToReady();
+            FocusText(TaskTitleBox);
         }
     }
 
-    private void NewSessionButton_Click(object sender, RoutedEventArgs e) => ReturnToReady();
-
-    private void ReturnToReady()
+    // BeginInvoke: şu anki tıklama bitip form dolduktan sonra çalışır.
+    private void FocusText(TextBox box) => Dispatcher.BeginInvoke(() =>
     {
-        _session = null;
-        Refresh();
-    }
+        box.Focus();
+        box.SelectAll();
+    });
 
-    /// <summary>Seansı değiştirir ve son durumunu kaydeder. Kaydedilemezse false döner.</summary>
-    private bool ChangeSession(Action<FocusSession, DateTimeOffset> change)
+    private void Timer_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (_session == null)
+        switch (e.PropertyName)
         {
-            return false;
-        }
+            case nameof(TimerViewModel.State):
+                KeepFocusInTimer();
+                ShowState();
+                break;
 
-        FocusSession session = _session;
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-        change(session, now);
+            // Özel seçilince dakika hemen yazılabilsin.
+            case nameof(TimerViewModel.IsCustomDuration) when _timer.IsCustomDuration:
+                FocusText(MinutesBox);
+                break;
 
-        return TrySave(() => _repository.Update(session, now));
-    }
+            // Özet açıkken görev tamamlandı veya geri alındı.
+            case nameof(TimerViewModel.Summary) when _timer is { IsSummary: true, Summary: { } summary }:
+                PlaySummary(summary, isNew: false);
+                break;
 
-    /// <summary>
-    /// Seansı bitirir, kaydeder ve geçmiş listesine ekler. Kaydedilemezse listeye eklemez, false döner.
-    /// </summary>
-    private bool EndSession()
-    {
-        if (_session == null || !ChangeSession((session, now) => session.End(now)))
-        {
-            return false;
-        }
-
-        // 1 dakikadan kısa çalışılan seans geçmişe girmez.
-        if (_session.BelongsInHistory)
-        {
-            _history.Insert(0, new HistoryItem(_session));
-        }
-
-        return true;
-    }
-
-    private static bool TrySave(Action save)
-    {
-        try
-        {
-            save();
-            return true;
-        }
-        catch (SqliteException error)
-        {
-            MessageBox.Show(
-                "Son işlem kaydedilemedi. Uygulamayı şimdi kapatırsanız bu işlem kaybolur.\n\n" +
-                $"Neden: {error.Message}",
-                "myStats",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            return false;
+            // Özette halkayı PlaySummary doldurur, burada dokunulmaz.
+            case nameof(TimerViewModel.RingProgress) when !_timer.IsSummary:
+                Motion.Set(this, RingProgressProperty, _timer.RingProgress);
+                break;
         }
     }
 
-    /// <summary>Süresi dolan seansı bitirip kaydeder, ardından ekranı yeniler.</summary>
-    private void Refresh()
+    // Basılan düğme durum değişince gizlenir (Başlat, yerini Duraklat'a bırakır) ve klavye odağı boşta kalırdı.
+    // Odak o sırada görünen ilk düğmeye geçer. Loaded: yeni düğmeler yerleştikten sonra.
+    private void KeepFocusInTimer()
     {
-        // EndedAt dolunca koşul bir daha sağlanmaz, bu yüzden bitiş yalnızca bir kez yazılır.
-        // Süre uygulama kapalıyken dolduysa da buradan geçer: End, bitişi sürenin dolduğu an olarak hesaplar.
-        if (_session is { EndedAt: null } && _session.IsFinished(DateTimeOffset.UtcNow))
+        if (Keyboard.FocusedElement is Button button && button.IsDescendantOf(TimerColumn))
         {
-            EndSession();
+            Dispatcher.InvokeAsync(
+                () => (_timer.IsSummary ? SummaryButtons : TimerButtons).MoveFocus(new TraversalRequest(FocusNavigationDirection.First)),
+                DispatcherPriority.Loaded);
         }
-
-        UpdateScreen();
     }
 
-    /// <summary>Ekrandaki her şeyi seansın o anki durumuna göre yeniden yazar.</summary>
-    private void UpdateScreen()
+    /// <summary>Halkayı ve yazıları pencere boyutuna göre boyutlandırır. Seansa dokunmaz.</summary>
+    private void ApplyLayout(Size window)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        bool isWide = window.Width >= WideLayoutMinWidth;
+        double ringSize = isWide ? 300 : window.Height >= ShortLayoutMaxHeight ? 240 : 180;
 
-        // Aynı anda bu dört durumdan yalnızca biri doğrudur.
-        bool isReady = _session == null;
-        bool isFinished = _session != null && _session.IsFinished(now);
-        bool isPaused = _session != null && !isFinished && _session.IsPaused;
-        bool isRunning = _session != null && !isFinished && !isPaused;
+        RingArea.Width = ringSize;
+        RingArea.Height = ringSize;
+        SetTimeFontSize();
 
-        if (_session == null)
-        {
-            StatusText.Text = "Hazır";
-            TimeText.Text = TryReadMinutes(out int minutes)
-                ? FormatTime(TimeSpan.FromMinutes(minutes))
-                : "--:--";
-            DrawProgress(0);
-        }
-        else
-        {
-            StatusText.Text = isFinished ? "Seans tamamlandı" : isPaused ? "Duraklatıldı" : "Odaklanıyorsun";
-            TimeText.Text = FormatTime(_session.GetRemaining(now));
-            DrawProgress(_session.GetProgress(now));
-        }
+        // Durum yazısı ("Odak") sürenin altında durur, halka küçülünce ona yaklaşır.
+        StatusLine.Margin = new Thickness(0, ringSize / 3 + 16, 0, 0);
 
-        RingArea.Opacity = isPaused ? 0.5 : 1;
+        // Dar pencerede sütun küçültüldüğü için cümle bir boy büyük yazılır.
+        NextStepText.FontSize = isWide ? 13 : 15;
 
-        // Hidden yeri korur, Collapsed yeri de bırakır.
-        DurationPanel.Visibility = isReady ? Visibility.Visible : Visibility.Hidden;
-        ShowIf(StartButton, isReady);
-        ShowIf(PauseButton, isRunning);
-        ShowIf(ResumeButton, isPaused);
-        ShowIf(EndButton, isRunning || isPaused);
-        ShowIf(NewSessionButton, isFinished);
+        // Genişken seviye köşede durur ve halka bütün alanın ortasındadır, darken seviye halkanın üstünde yer kaplar.
+        TodayCorner.Visibility = isWide ? Visibility.Visible : Visibility.Collapsed;
+        StatusPanel.Width = isWide ? 230 : double.NaN;
+        StatusPanel.HorizontalAlignment = isWide ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        StatusPanel.VerticalAlignment = VerticalAlignment.Top;
+        StatusPanel.Margin = isWide ? new Thickness(0, 28, 32, 0) : new Thickness(24, 14, 24, 0);
+        Grid.SetRowSpan(StatusPanel, isWide ? 2 : 1);
+        Grid.SetRow(TimerColumn, isWide ? 0 : 1);
+        Grid.SetRowSpan(TimerColumn, isWide ? 2 : 1);
 
-        // Seans çalışmıyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
-        _timer.IsEnabled = isRunning;
+        // Darken seri, seviyeyle aynı satırın sağına geçer.
+        Grid.SetColumnSpan(LevelLine, isWide ? 2 : 1);
+        Grid.SetRow(StreakLine, isWide ? 2 : 0);
+        Grid.SetColumn(StreakLine, isWide ? 0 : 1);
+        Grid.SetColumnSpan(StreakLine, isWide ? 2 : 1);
+        StreakLine.HorizontalAlignment = isWide ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        StreakLine.Margin = new Thickness(0, isWide ? 12 : 0, 0, 0);
+
+        StatisticsNumbers.Columns = isWide ? 3 : 1;
+        StatisticsCharts.Columns = isWide ? 2 : 1;
+        DockPanel.SetDock(HeatmapText, isWide ? Dock.Left : Dock.Top);
+        HeatmapText.Width = isWide ? 210 : double.NaN;
+        HeatmapText.Margin = isWide ? new Thickness(0, 0, 20, 0) : new Thickness(0, 0, 0, 14);
+
+        // Çubuğun çevresine ve pencerenin kenarlarına 44 birim kalır. 92 birim, geniş pencerede yeterli.
+        Resources["ScreenTabWidth"] = Math.Min(92, (window.Width - 44) / Screens.Items.Count);
+
+        DrawRing();
     }
 
-    private bool TryReadMinutes(out int minutes)
-    {
-        // NumberStyles.None yalnızca rakam kabul eder: "-5" ve "2,5" geçersizdir.
-        bool isNumber = int.TryParse(
-            MinutesBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out minutes);
+    // Özetteki "1 sa 28 dk" yazısı "25:00"dan uzundur, halkaya sığması için küçülür.
+    private void SetTimeFontSize() => TimeText.FontSize = RingArea.Width * (_timer?.IsSummary == true ? 0.16 : 0.245);
 
-        return isNumber && minutes >= MinMinutes && minutes <= MaxMinutes;
+    /// <summary>Durum veya ekran değişince görünümü ona uydurur.</summary>
+    private void ShowState()
+    {
+        SetTimeFontSize();
+
+        // Geçmiş ekranında çubuk hep durur, yoksa sayaca dönülecek bir yer kalmazdı.
+        SetFocusMode(_timer.IsRunning && TimerScreen.IsSelected);
+        SetGlow(isStrong: _timer.IsRunning || _timer.IsSummary);
+
+        if (!_timer.IsSummary)
+        {
+            Motion.Set(NewXpBar, RangeBase.ValueProperty, 0.0);
+        }
+
+        // Seans veya mola sürmüyorsa ekranda değişen bir şey yoktur, zamanlayıcı durur.
+        _refreshTimer.IsEnabled = _timer.IsRunning || _timer.IsOnBreak;
     }
 
-    private void DrawProgress(double progress)
+    /// <summary>Özetin hareketlerini başlatır. Animasyonlar kapalıysa son durum doğrudan görünür.</summary>
+    /// <param name="isNew">false: özet zaten açıktı, sayılar sıfırdan değil bulundukları yerden devam eder.</param>
+    private void PlaySummary(SessionSummary summary, bool isNew)
     {
+        int oldLevel = isNew ? summary.Before.Level : _shownLevel;
+        _shownLevel = summary.After.Level;
+
+        Motion.Animate(this, RingProgressProperty, to: 1, FadeMilliseconds);
+        Motion.Animate(this, ShownXpProperty, to: summary.GainedXp, RewardMilliseconds, from: isNew ? 0 : null);
+        Motion.Animate(
+            NewXpBar, RangeBase.ValueProperty, to: summary.After.Ratio, RewardMilliseconds,
+            from: isNew || _shownLevel != oldLevel ? summary.OldRatio : null);
+
+        // Önceki özetin sayısı aynıysa değer değişmez ve yazı kendiliğinden yenilenmez.
+        DrawGainedXp();
+
+        if (_shownLevel > oldLevel && Motion.IsEnabled)
+        {
+            ((Storyboard)Resources["LevelUpWave"]).Begin(this);
+        }
+    }
+
+    /// <summary>Açıkken halka, süre ve düğmeler dışındaki her şey solar.</summary>
+    private void SetFocusMode(bool isOn)
+    {
+        // Hareket yalnızca durum değişince başlar.
+        if (_isFocusMode == isOn)
+        {
+            return;
+        }
+
+        _isFocusMode = isOn;
+        Motion.FadeTo(_navigationBar, isVisible: !isOn, FadeMilliseconds);
+        Motion.FadeTo(StatusPanel, isVisible: !isOn, FadeMilliseconds);
+        Motion.FadeTo(TodayPanel, isVisible: !isOn, FadeMilliseconds);
+    }
+
+    private void SetGlow(bool isStrong)
+    {
+        if (_isGlowStrong == isStrong)
+        {
+            return;
+        }
+
+        _isGlowStrong = isStrong;
+        Motion.Animate(Glow, OpacityProperty, to: isStrong ? 1 : DimGlowOpacity, FadeMilliseconds);
+    }
+
+    private void DrawGainedXp()
+    {
+        int xp = (int)Math.Round((double)GetValue(ShownXpProperty));
+        GainedXpText.Text = xp == 0 ? "0 XP" : $"+{xp} XP";
+    }
+
+    private void DrawRing()
+    {
+        double progress = (double)GetValue(RingProgressProperty);
+
         // Kesikli çizginin (dash) ilk parçası geçen süre kadardır, ardından halkadan uzun bir boşluk gelir.
         // WPF bu uzunlukları çizgi kalınlığının katı olarak ister.
-        double circumference = Math.PI * (ProgressRing.Width - ProgressRing.StrokeThickness);
+        double circumference = Math.PI * (RingArea.Width - ProgressRing.StrokeThickness);
         double fullLength = circumference / ProgressRing.StrokeThickness;
 
         ProgressRing.StrokeDashArray = new DoubleCollection { fullLength * progress, fullLength * 2 };
         ProgressRing.Visibility = progress > 0 ? Visibility.Visible : Visibility.Hidden;
-    }
-
-    private static void ShowIf(UIElement element, bool condition)
-    {
-        element.Visibility = condition ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private static string FormatTime(TimeSpan time)
-    {
-        // Yukarı yuvarlanır: seans 25:00'dan başlar, 00:00 ancak süre gerçekten bitince görünür.
-        int totalSeconds = (int)Math.Ceiling(time.TotalSeconds);
-
-        return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
     }
 }

@@ -15,13 +15,14 @@ public class FocusSession
     public static readonly TimeSpan MinWorkedForHistory = TimeSpan.FromMinutes(1);
 
     /// <summary>Yeni bir seans başlatır ve ona yeni bir kimlik verir.</summary>
-    public FocusSession(TimeSpan duration, DateTimeOffset now)
-        : this(Guid.NewGuid(), duration, now)
+    /// <param name="taskId">Seansın görevi, görevsizse null.</param>
+    public FocusSession(TimeSpan duration, DateTimeOffset now, Guid? taskId = null)
+        : this(Guid.NewGuid(), duration, now, taskId)
     {
     }
 
     // İki yol da buradan geçer: yeni seans yeni kimlikle, geri yüklenen seans eski kimliğiyle.
-    private FocusSession(Guid id, TimeSpan duration, DateTimeOffset startedAt)
+    private FocusSession(Guid id, TimeSpan duration, DateTimeOffset startedAt, Guid? taskId)
     {
         if (duration <= TimeSpan.Zero)
         {
@@ -31,6 +32,7 @@ public class FocusSession
         Id = id;
         Duration = duration;
         StartedAt = startedAt;
+        TaskId = taskId;
     }
 
     /// <summary>
@@ -43,7 +45,8 @@ public class FocusSession
         DateTimeOffset startedAt,
         TimeSpan totalPaused,
         DateTimeOffset? pausedAt,
-        DateTimeOffset? endedAt)
+        DateTimeOffset? endedAt,
+        Guid? taskId = null)
     {
         if (totalPaused < TimeSpan.Zero)
         {
@@ -69,7 +72,7 @@ public class FocusSession
         }
 
         // Sürenin sıfırdan büyük olduğunu constructor denetler.
-        return new FocusSession(id, duration, startedAt)
+        return new FocusSession(id, duration, startedAt, taskId)
         {
             TotalPaused = totalPaused,
             PausedAt = pausedAt,
@@ -83,6 +86,9 @@ public class FocusSession
     public TimeSpan Duration { get; }
 
     public DateTimeOffset StartedAt { get; }
+
+    /// <summary>Seansın hangi görev için yapıldığı. Görevsiz seansta null olur.</summary>
+    public Guid? TaskId { get; }
 
     /// <summary>Bitmiş duraklamaların toplamı. Süren duraklama burada yer almaz.</summary>
     public TimeSpan TotalPaused { get; private set; } = TimeSpan.Zero;

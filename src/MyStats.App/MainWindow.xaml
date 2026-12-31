@@ -1,129 +1,819 @@
 <Window x:Class="MyStats.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="myStats" Width="436" Height="650" MinWidth="320" MinHeight="470"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        xmlns:app="clr-namespace:MyStats.App"
+        xmlns:domain="clr-namespace:MyStats.Domain;assembly=MyStats.Domain"
+        Title="myStats" Width="1120" Height="720" MinWidth="320" MinHeight="470"
+        WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
         Foreground="{StaticResource TextBrush}"
-        FontFamily="Segoe UI" FontSize="15">
+        FontFamily="Segoe UI" FontSize="15"
+        SizeChanged="Window_SizeChanged">
 
-    <!-- Sekme değiştirmek yalnızca görünen ekranı değiştirir, süren seans etkilenmez. -->
-    <TabControl Style="{StaticResource ScreenTabs}">
+    <Window.Resources>
+        <!-- true: görünür, false: gizli ve yer kaplamaz. -->
+        <BooleanToVisibilityConverter x:Key="ShowIf" />
+        <app:EqualsConverter x:Key="EqualTo" />
+        <app:ScaleConverter x:Key="Scale" />
 
-        <TabItem Header="Sayaç" Style="{StaticResource ScreenTab}">
-            <!-- Viewbox, yer daralınca kartı orantılı küçültür. DownOnly: büyük pencerede kart büyümez. -->
-            <Viewbox StretchDirection="DownOnly" Margin="16,0,16,16">
-                <Border Width="360" Padding="28" CornerRadius="14" BorderThickness="1"
-                        Background="{StaticResource CardBrush}"
-                        BorderBrush="{StaticResource CardBorderBrush}">
-                    <StackPanel>
+        <!-- Ayarlar ekranındaki mola seçenekleri, dakika. 0: otomatik. -->
+        <sys:Int32 x:Key="AutomaticBreak">0</sys:Int32>
+        <sys:Int32 x:Key="Minutes5">5</sys:Int32>
+        <sys:Int32 x:Key="Minutes10">10</sys:Int32>
+        <sys:Int32 x:Key="Minutes15">15</sys:Int32>
 
-                        <TextBlock x:Name="StatusText" HorizontalAlignment="Center"
-                                   Foreground="{StaticResource MutedTextBrush}" />
+        <!-- Seviye atlanınca halkadan dışarı yayılan tek dalga. Storyboard, birden çok hareketi birlikte başlatır. -->
+        <Storyboard x:Key="LevelUpWave">
+            <DoubleAnimation Storyboard.TargetName="WaveRing" Storyboard.TargetProperty="Opacity"
+                             From="0.8" To="0" Duration="0:0:0.9" />
+            <DoubleAnimation Storyboard.TargetName="WaveScale" Storyboard.TargetProperty="ScaleX"
+                             From="1" To="1.5" Duration="0:0:0.9" />
+            <DoubleAnimation Storyboard.TargetName="WaveScale" Storyboard.TargetProperty="ScaleY"
+                             From="1" To="1.5" Duration="0:0:0.9" />
+        </Storyboard>
+    </Window.Resources>
 
-                        <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen kırmızı daire -->
-                        <Grid x:Name="RingArea" Width="240" Height="240" Margin="0,20,0,0">
+    <!-- Ekran değiştirmek yalnızca görünen ekranı değiştirir, süren seans etkilenmez. -->
+    <TabControl x:Name="Screens" Style="{StaticResource ScreenTabs}" SelectionChanged="Screens_SelectionChanged">
+
+        <TabItem x:Name="TimerScreen" Header="Sayaç" Tag="{StaticResource TimerIcon}"
+                 Style="{StaticResource ScreenTab}">
+            <!-- Buradaki Binding'ler TimerViewModel nesnesinden okur. -->
+            <Grid x:Name="TimerBoard" DataContext="{Binding Timer}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Viewbox, yer daralınca sütunu orantılı küçültür. DownOnly: büyük pencerede sütun büyümez. -->
+                <Viewbox x:Name="TimerColumn" StretchDirection="DownOnly" Margin="16,16,16,0">
+                    <StackPanel Width="360">
+
+                        <!-- Halkanın ölçüsünü ve sürenin yazı boyutunu ApplyLayout pencere genişliğine göre verir. -->
+                        <Grid x:Name="RingArea" HorizontalAlignment="Center">
+                            <Grid.Style>
+                                <Style TargetType="Grid">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                            <Setter Property="Opacity" Value="0.5" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Grid.Style>
+
+                            <!-- Eksi kenar boşluğu parıltıyı halkanın dışına taşırır, sütunun ölçüsü değişmez. -->
+                            <Ellipse x:Name="Glow" Margin="-270" Opacity="0.5" IsHitTestVisible="False"
+                                     Fill="{StaticResource GlowBrush}" />
+
+                            <Ellipse x:Name="WaveRing" Opacity="0" IsHitTestVisible="False"
+                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="3"
+                                     RenderTransformOrigin="0.5,0.5">
+                                <Ellipse.RenderTransform>
+                                    <ScaleTransform x:Name="WaveScale" />
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
+
+                            <!-- Halka: altta gri tam daire, üstünde geçen süre kadar çizilen renkli daire -->
                             <Ellipse Stroke="{StaticResource RingTrackBrush}" StrokeThickness="10" />
-                            <Ellipse x:Name="ProgressRing" Width="240" Height="240"
-                                     Stroke="{StaticResource AccentBrush}" StrokeThickness="10"
+                            <Ellipse x:Name="ProgressRing" StrokeDashCap="Round" StrokeThickness="10"
                                      RenderTransformOrigin="0.5,0.5">
                                 <!-- Çizim sağdan (saat 3 yönü) başlar, -90 derece çevirince tepeden başlar. -->
                                 <Ellipse.RenderTransform>
                                     <RotateTransform Angle="-90" />
                                 </Ellipse.RenderTransform>
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Stroke" Value="{StaticResource AccentBrush}" />
+                                        <Setter Property="Effect">
+                                            <Setter.Value>
+                                                <DropShadowEffect Color="{StaticResource AccentColor}" BlurRadius="28"
+                                                                  ShadowDepth="0" Opacity="0.6" />
+                                            </Setter.Value>
+                                        </Setter>
+                                        <Style.Triggers>
+                                            <!-- Kırmızı odaktır. Mola beyaz ve ışıksızdır. -->
+                                            <DataTrigger Binding="{Binding IsOnBreak}" Value="True">
+                                                <Setter Property="Stroke" Value="{StaticResource TextBrush}" />
+                                                <Setter Property="Effect" Value="{x:Null}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
                             </Ellipse>
-                            <TextBlock x:Name="TimeText" FontSize="60" FontWeight="Light"
+
+                            <TextBlock x:Name="TimeText" Text="{Binding TimeText}" FontWeight="Light"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <TextBlock x:Name="StatusLine" Text="{Binding StatusText}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{StaticResource MutedTextBrush}" />
                         </Grid>
 
-                        <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
-                        <StackPanel x:Name="DurationPanel" Margin="0,24,0,12">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <TextBlock Text="Süre (dakika)" VerticalAlignment="Center" Margin="0,0,12,0"
-                                           Foreground="{StaticResource MutedTextBrush}" />
-                                <TextBox x:Name="MinutesBox" Style="{StaticResource NumberBox}" MaxLength="3"
-                                         AutomationProperties.Name="Süre (dakika)"
-                                         TextChanged="MinutesBox_TextChanged" />
+                        <!-- Yüksekliği sabittir: içindekiler değişince halka yerinden oynamaz. -->
+                        <Grid Height="232" Margin="0,20,0,0">
+                            <StackPanel x:Name="SessionPanel">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSummary}" Value="True">
+                                                <Setter Property="Visibility" Value="Hidden" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <!-- Hazırken görev seçici, seans sürerken aynı yerde görevin adı -->
+                                <Grid Width="300" Height="40">
+                                    <ComboBox Style="{StaticResource Picker}" AutomationProperties.Name="Görev"
+                                              ItemsSource="{Binding TaskChoices}" SelectedItem="{Binding SelectedTask}"
+                                              Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Text="{Binding SessionTaskTitle}" TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
+                                </Grid>
+
+                                <!-- Seans sürerken gizlenir ama yeri korunur, böylece düğmeler yerinden oynamaz. -->
+                                <StackPanel Margin="0,10,0,14">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Hidden" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsReady}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <Grid HorizontalAlignment="Center">
+                                        <app:ChoicePanel>
+                                            <RadioButton Content="25 dk" GroupName="Duration" Style="{StaticResource ChoiceButton}" Width="64"
+                                                         AutomationProperties.Name="25 dakika"
+                                                         IsChecked="{Binding Duration, Converter={StaticResource EqualTo}, ConverterParameter={x:Static app:DurationChoice.Short}}" />
+                                            <RadioButton Content="50 dk" GroupName="Duration" Style="{StaticResource ChoiceButton}" Width="64"
+                                                         AutomationProperties.Name="50 dakika"
+                                                         IsChecked="{Binding Duration, Converter={StaticResource EqualTo}, ConverterParameter={x:Static app:DurationChoice.Medium}}" />
+                                            <RadioButton Content="90 dk" GroupName="Duration" Style="{StaticResource ChoiceButton}" Width="64"
+                                                         AutomationProperties.Name="90 dakika"
+                                                         IsChecked="{Binding Duration, Converter={StaticResource EqualTo}, ConverterParameter={x:Static app:DurationChoice.Long}}" />
+                                            <RadioButton Content="Özel" GroupName="Duration" Style="{StaticResource ChoiceButton}" Width="64" Margin="0"
+                                                         AutomationProperties.Name="Özel süre"
+                                                         IsChecked="{Binding Duration, Converter={StaticResource EqualTo}, ConverterParameter={x:Static app:DurationChoice.Custom}}" />
+                                        </app:ChoicePanel>
+                                        <!-- "Özel" seçilince onun üstünde dakika kutusu açılır.
+                                             PropertyChanged: her tuşta yazılır. Belirtilmezse kutudan çıkılınca yazılırdı. -->
+                                        <TextBox x:Name="MinutesBox" Text="{Binding MinutesText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource NumberBox}" Height="32" MaxLength="3" HorizontalAlignment="Right"
+                                                 AutomationProperties.Name="Süre (dakika)"
+                                                 Visibility="{Binding IsCustomDuration, Converter={StaticResource ShowIf}}" />
+                                    </Grid>
+                                </StackPanel>
+
+                                <!-- Hangi düğmelerin görüneceğini TimerViewModel'in durumu belirler. -->
+                                <StackPanel x:Name="TimerButtons" Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Content="Başlat" IsDefault="True" Width="180"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}"
+                                            Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Duraklat"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding PauseCommand}"
+                                            Visibility="{Binding IsRunning, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Sürdür"
+                                            Style="{StaticResource PrimaryButton}" Command="{Binding ResumeCommand}"
+                                            Visibility="{Binding IsPaused, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Bitir"
+                                            Style="{StaticResource SecondaryButton}" Command="{Binding EndCommand}"
+                                            Visibility="{Binding HasSession, Converter={StaticResource ShowIf}}" />
+                                    <Button Content="Molayı bitir" Width="130"
+                                            Style="{StaticResource SecondaryButton}" Command="{Binding EndBreakCommand}"
+                                            Visibility="{Binding IsOnBreak, Converter={StaticResource ShowIf}}" />
+                                </StackPanel>
+
+                                <!-- Yalnızca hazır ekranında görünür: sıradaki adımı, yanlış süre yazıldıysa hatayı söyler. -->
+                                <TextBlock x:Name="NextStepText"
+                                           Visibility="{Binding IsReady, Converter={StaticResource ShowIf}}"
+                                           Margin="0,14,0,0" TextAlignment="Center" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding ErrorText}" />
+                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding ErrorText}" Value="">
+                                                    <Setter Property="Text" Value="{Binding Status.NextStepText}" />
+                                                    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
-                            <TextBlock x:Name="ErrorText" Height="20" Margin="0,8,0,0" FontSize="13"
-                                       HorizontalAlignment="Center"
-                                       Foreground="{StaticResource ErrorTextBrush}" />
-                        </StackPanel>
 
-                        <!-- Hangi düğmelerin görüneceğine MainWindow.xaml.cs karar verir. -->
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button x:Name="StartButton" Content="Başlat" IsDefault="True"
-                                    Style="{StaticResource PrimaryButton}" Click="StartButton_Click" />
-                            <Button x:Name="PauseButton" Content="Duraklat"
-                                    Style="{StaticResource PrimaryButton}" Click="PauseButton_Click" />
-                            <Button x:Name="ResumeButton" Content="Sürdür"
-                                    Style="{StaticResource PrimaryButton}" Click="ResumeButton_Click" />
-                            <Button x:Name="EndButton" Content="Bitir"
-                                    Style="{StaticResource SecondaryButton}" Click="EndButton_Click" />
-                            <Button x:Name="NewSessionButton" Content="Yeni seans"
-                                    Style="{StaticResource PrimaryButton}" Click="NewSessionButton_Click" />
-                        </StackPanel>
-
-                    </StackPanel>
-                </Border>
-            </Viewbox>
-        </TabItem>
-
-        <TabItem Header="Geçmiş" Style="{StaticResource ScreenTab}">
-            <Grid Margin="16,0,16,16">
-
-                <!-- Satırların kaynağını (ItemsSource) MainWindow.xaml.cs verir. -->
-                <ListBox x:Name="HistoryList" Style="{StaticResource HistoryListBox}"
-                         AutomationProperties.Name="Geçmiş">
-                    <ListBox.ItemTemplate>
-                        <!-- Bir satırın kalıbı. Her HistoryItem için bir kez kullanılır, Binding o nesneden okur. -->
-                        <DataTemplate>
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding WorkedText}"
-                                           FontSize="17" FontWeight="SemiBold"
-                                           VerticalAlignment="Center" Margin="12,0,0,0" />
+                            <!-- Seans sonu özeti. Yukarıdaki panelin yerine görünür. -->
+                            <DockPanel Visibility="{Binding IsSummary, Converter={StaticResource ShowIf}}">
+                                <StackPanel x:Name="SummaryButtons" DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <Button Content="{Binding BreakText}" Style="{StaticResource PrimaryButton}"
+                                            Command="{Binding StartBreakCommand}" />
+                                    <Button Content="Yeni seans" Style="{StaticResource SecondaryButton}"
+                                            Command="{Binding NewSessionCommand}" />
+                                </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="{Binding StartedAtText}" TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <Ellipse x:Name="ResultDot" Width="8" Height="8" Margin="0,1,7,0"
-                                                 StrokeThickness="1.5"
-                                                 Stroke="{StaticResource MutedTextBrush}" />
-                                        <TextBlock Text="{Binding ResultText}" FontSize="13"
-                                                   Foreground="{StaticResource MutedTextBrush}" />
-                                    </StackPanel>
+                                    <TextBlock x:Name="GainedXpText" FontSize="40" FontWeight="SemiBold"
+                                               LineHeight="46" LineStackingStrategy="BlockLineHeight"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding Status.RewardText}" FontSize="13" HorizontalAlignment="Center"
+                                               Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Status.LevelUpText}" FontWeight="SemiBold"
+                                               Margin="0,8,0,0" HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Status.LevelUpText}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Status.NextStepText}" FontSize="13" Margin="0,4,0,0"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{StaticResource MutedTextBrush}" />
+
+                                    <!-- Seansın görevi. Tamamlanınca XP'si yukarıdaki toplama eklenir. -->
+                                    <Border Width="300" Margin="0,10,0,0" Padding="4,3,12,3" CornerRadius="10" BorderThickness="1"
+                                            Background="{StaticResource CardBrush}"
+                                            BorderBrush="{StaticResource CardBorderBrush}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SummaryTask}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <DockPanel DataContext="{Binding SummaryTask}">
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource CompleteButton}"
+                                                    AutomationProperties.Name="{Binding ToggleName}"
+                                                    Command="{Binding DataContext.ToggleTaskCommand, ElementName=TimerBoard}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding XpText}" FontSize="13"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource MutedTextBrush}" />
+                                            <TextBlock Text="{Binding Title}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Border>
                                 </StackPanel>
                             </DockPanel>
-                            <DataTemplate.Triggers>
-                                <!-- Tamamlanan seansın noktası kırmızı ve dolu, erken bitenin içi boştur. -->
-                                <DataTrigger Binding="{Binding IsCompleted}" Value="True">
-                                    <Setter TargetName="ResultDot" Property="Fill" Value="{StaticResource AccentBrush}" />
-                                    <Setter TargetName="ResultDot" Property="Stroke" Value="{StaticResource AccentBrush}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                        </Grid>
 
-                <!-- Yalnızca liste boşken görünür. İlk satır eklenince kendiliğinden gizlenir. -->
+                    </StackPanel>
+                </Viewbox>
+
+                <!-- Bugün. Yalnızca geniş panoda, sol üst köşede. Dıştaki kutu genişliğe, içteki seansa göre gizlenir. -->
+                <Grid x:Name="TodayCorner" Grid.RowSpan="2" Width="230" Margin="32,28,0,0"
+                      HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <StackPanel x:Name="TodayPanel">
+                        <TextBlock Text="Bugün" FontSize="17" FontWeight="SemiBold" />
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock Text="Odak" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,8,1"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBlock Text="{Binding Status.TodayFocusText}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                        </DockPanel>
+                        <ProgressBar Style="{StaticResource ThinProgressBar}" Margin="0,8,0,0"
+                                     Value="{Binding Status.GoalRatio, Mode=OneWay}"
+                                     AutomationProperties.Name="Günlük hedef" />
+                        <TextBlock Text="{Binding Status.GoalText}" FontSize="13" Margin="0,6,0,0"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock Text="Biten görev" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,8,1"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBlock Text="{Binding Status.TodayTasksText}"
+                                       HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                        </DockPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Seviye ve seri. Genişken sağ üst köşede, darken en üstte tek satır: yerini ApplyLayout verir. -->
+                <Grid x:Name="StatusPanel">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel x:Name="LevelLine">
+                        <TextBlock Text="{Binding Status.LevelText}" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Status.XpText}" FontSize="13" Margin="10,0,0,1"
+                                   HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </DockPanel>
+
+                    <!-- Üst üste iki çubuk: altta yeni XP (kırmızı), üstünde eski XP (beyaz, zemini saydam). -->
+                    <ProgressBar x:Name="NewXpBar" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                 Style="{StaticResource ThinProgressBar}" Focusable="False"
+                                 Foreground="{StaticResource AccentBrush}" />
+                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                 Style="{StaticResource ThinProgressBar}" Background="Transparent"
+                                 AutomationProperties.Name="Seviye ilerlemesi"
+                                 Value="{Binding Status.LevelRatio, Mode=OneWay}" />
+
+                    <DockPanel x:Name="StreakLine">
+                        <TextBlock Text="Seri" FontSize="13" VerticalAlignment="Bottom" Margin="0,0,8,1"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                        <TextBlock Text="{Binding Status.StreakText}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                    </DockPanel>
+
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="{Binding Status.StreakNote}" FontSize="13" MinHeight="18"
+                               Margin="0,4,0,0" TextAlignment="Right" TextWrapping="Wrap"
+                               Foreground="{StaticResource MutedTextBrush}" />
+                </Grid>
+            </Grid>
+        </TabItem>
+
+        <TabItem x:Name="TasksScreen" Header="Görevler" Tag="{StaticResource TasksIcon}"
+                 Style="{StaticResource ScreenTab}">
+            <!-- Buradaki Binding'ler TasksViewModel nesnesinden okur. -->
+            <DockPanel MaxWidth="600" Margin="16,24,16,0" DataContext="{Binding Tasks}">
+
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                    <!-- Tamamlanan görevin XP'si burada hemen görünür. -->
+                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Bottom" Margin="12,0,0,3" FontSize="13"
+                               DataContext="{Binding DataContext.Timer.Status, ElementName=Screens}"
+                               Foreground="{StaticResource MutedTextBrush}">
+                        <Run Text="{Binding LevelText, Mode=OneWay}" /><Run Text=", " /><Run Text="{Binding XpText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="Görevler" FontSize="22" FontWeight="SemiBold" />
+                </DockPanel>
+
+                <!-- Form: yeni görev ekler, kalem düğmesine basılınca o görevi düzenler.
+                     TabIndex: Tab tuşu XAML'daki sırayı değil, ekranda okunan sırayı izlesin (ad, büyüklük, düğme). -->
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16" KeyboardNavigation.TabNavigation="Local">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Width="84" Margin="8,0,0,0" IsDefault="True" TabIndex="2"
+                                Content="{Binding SaveText}" Style="{StaticResource PrimaryButton}"
+                                Command="{Binding SaveCommand}" />
+                        <Grid>
+                            <TextBox x:Name="TaskTitleBox" Text="{Binding TitleText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource TextField}" AutomationProperties.Name="Görevin adı" TabIndex="0" />
+                            <!-- Kutu boşken içinde duran ipucu -->
+                            <TextBlock Text="Görevin adı" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Foreground="{StaticResource MutedTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TitleText}" Value="">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
+                    <app:ChoicePanel Margin="0,10,0,0" KeyboardNavigation.TabIndex="1">
+                        <RadioButton Content="Küçük" GroupName="TaskSize" Style="{StaticResource ChoiceButton}"
+                                     IsChecked="{Binding Size, Converter={StaticResource EqualTo}, ConverterParameter={x:Static domain:TaskSize.Small}}" />
+                        <RadioButton Content="Orta" GroupName="TaskSize" Style="{StaticResource ChoiceButton}"
+                                     IsChecked="{Binding Size, Converter={StaticResource EqualTo}, ConverterParameter={x:Static domain:TaskSize.Medium}}" />
+                        <RadioButton Content="Büyük" GroupName="TaskSize" Style="{StaticResource ChoiceButton}"
+                                     IsChecked="{Binding Size, Converter={StaticResource EqualTo}, ConverterParameter={x:Static domain:TaskSize.Large}}" />
+                    </app:ChoicePanel>
+                    <DockPanel Margin="0,10,0,0" MinHeight="24">
+                        <Button DockPanel.Dock="Right" Content="Vazgeç" IsCancel="True" TabIndex="3" Width="72" Height="28" Margin="8,0,0,0"
+                                FontSize="13" Style="{StaticResource SecondaryButton}" Command="{Binding CancelEditCommand}"
+                                Visibility="{Binding IsEditing, Converter={StaticResource ShowIf}}" />
+                        <TextBlock Text="{Binding HintText}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource ErrorTextBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                </StackPanel>
+
+                <Grid>
+                    <!-- Satırdaki düğmelerin DataContext'i TaskItem'dır. Komutlar listenin DataContext'inde olduğu için oradan alınır. -->
+                    <ListBox x:Name="TaskList" ItemsSource="{Binding Items}" Style="{StaticResource TaskListBox}"
+                             AutomationProperties.Name="Görev listesi">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Style="{StaticResource CompleteButton}"
+                                            AutomationProperties.Name="{Binding ToggleName}"
+                                            Command="{Binding DataContext.ToggleCommand, ElementName=TaskList}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button x:Name="EditButton" Tag="{StaticResource EditIcon}"
+                                                Style="{StaticResource IconButton}" ToolTip="Düzenle"
+                                                AutomationProperties.Name="{Binding Title, StringFormat='Düzenle: {0}'}"
+                                                Command="{Binding DataContext.EditCommand, ElementName=TaskList}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Tag="{StaticResource DeleteIcon}"
+                                                Style="{StaticResource IconButton}" ToolTip="Sil"
+                                                AutomationProperties.Name="{Binding Title, StringFormat='Sil: {0}'}"
+                                                Command="{Binding DataContext.DeleteCommand, ElementName=TaskList}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                    <StackPanel Margin="8,4" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TitleLine" Text="{Binding Title}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SizeText}" FontSize="13" Margin="0,2,0,0"
+                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                        <!-- Saydamlık kullanılmaz: gri yazıyı okunmayacak kadar soldururdu. -->
+                                        <Setter TargetName="TitleLine" Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                                        <Setter TargetName="TitleLine" Property="TextDecorations" Value="Strikethrough" />
+                                        <Setter TargetName="EditButton" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel VerticalAlignment="Center" Margin="24,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Henüz görev yok" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="Sıradaki işini yukarıya yaz, tamamlayınca XP kazan."
+                                   Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </StackPanel>
+                </Grid>
+
+            </DockPanel>
+        </TabItem>
+
+        <TabItem x:Name="StatisticsScreen" Header="İstatistik" Tag="{StaticResource StatisticsIcon}"
+                 Style="{StaticResource ScreenTab}">
+            <!-- Buradaki Binding'ler StatisticsPage nesnesinden okur. -->
+            <Grid DataContext="{Binding Statistics.Page}">
+                <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="İstatistikler"
+                              Visibility="{Binding HasSessions, Converter={StaticResource ShowIf}}">
+                    <StackPanel MaxWidth="920" Margin="16,18,16,0">
+                        <TextBlock Text="İstatistik" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,4" />
+
+                        <!-- Sütun sayısını ApplyLayout verir: darken kartlar alt alta dizilir. -->
+                        <UniformGrid x:Name="StatisticsNumbers">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Bu hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding WeekText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding LastWeekText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Ortalama seans" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding AverageText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding RecentText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="En verimli saat" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding BestHourText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="Son 4 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <UniformGrid x:Name="StatisticsCharts">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Günlere göre dakika" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <ItemsControl ItemsSource="{Binding DayBars}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <!-- Rows="1": yedi çubuk eşit genişlikte yan yana durur. -->
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <!-- Saydam zemin, çubuğun üstündeki boşluğu da fareye açar. -->
+                                                <Border Background="Transparent" ToolTip="{Binding Description}">
+                                                    <StackPanel>
+                                                        <!-- 140: en uzun çubuk (110) ve üstündeki sayı -->
+                                                        <DockPanel Height="140" LastChildFill="False">
+                                                            <Border DockPanel.Dock="Bottom" Style="{StaticResource Bar}" Margin="5,0" MaxWidth="38"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=110}" />
+                                                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text}" FontSize="13" Margin="0,0,0,4"
+                                                                       HorizontalAlignment="Center" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding Label}" FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"
+                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Günün saatleri" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <ItemsControl ItemsSource="{Binding HourBars}" Focusable="False">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Height="140" Background="Transparent" ToolTip="{Binding Description}">
+                                                    <Border Style="{StaticResource Bar}" Margin="1,0"
+                                                            Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=132}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <!-- Dört eşit sütun: her yazı altı saatlik dilimin başında durur. -->
+                                    <UniformGrid Rows="1" Margin="0,6,0,0" TextElement.FontSize="13"
+                                                 TextElement.Foreground="{StaticResource MutedTextBrush}">
+                                        <TextBlock Text="00" />
+                                        <TextBlock Text="06" />
+                                        <TextBlock Text="12" />
+                                        <TextBlock Text="18" />
+                                    </UniformGrid>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <Border Style="{StaticResource Card}">
+                            <DockPanel>
+                                <!-- Yanını ApplyLayout seçer: genişken solda, darken üstte. -->
+                                <StackPanel x:Name="HeatmapText" VerticalAlignment="Center">
+                                    <TextBlock Text="Son 26 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding WorkedDaysText}" FontSize="17" FontWeight="SemiBold" Margin="0,2,0,4" />
+                                    <WrapPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat0Brush}" />
+                                            <TextBlock Text="yok" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat1Brush}" />
+                                            <TextBlock Text="30 dk altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat2Brush}" />
+                                            <TextBlock Text="1 sa altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat3Brush}" />
+                                            <TextBlock Text="2 sa altı" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
+                                            <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat4Brush}" />
+                                            <TextBlock Text="2 sa ve üstü" FontSize="12" Foreground="{StaticResource MutedTextBrush}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <!-- Dar pencerede kareler orantılı küçülür. -->
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Right">
+                                    <ItemsControl ItemsSource="{Binding HeatDays}" Focusable="False"
+                                                  AutomationProperties.Name="Isı haritası">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="7" Columns="26" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource HeatSquare}" ToolTip="{Binding Description}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Viewbox>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
                 <StackPanel VerticalAlignment="Center" Margin="24">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding Items.Count, ElementName=HistoryList}" Value="0">
+                                <DataTrigger Binding="{Binding HasSessions}" Value="False">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <TextBlock Text="Henüz biten seans yok" FontSize="17"
-                               TextAlignment="Center" TextWrapping="Wrap" />
-                    <TextBlock Text="En az 1 dakika çalıştığın seanslar bitince burada görünür."
+                    <TextBlock Text="Henüz istatistik yok" FontSize="17" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="İlk seansını bitirince haftan, ortalaman ve en verimli saatin burada görünür."
                                Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
                                Foreground="{StaticResource MutedTextBrush}" />
                 </StackPanel>
-
             </Grid>
         </TabItem>
 
+        <TabItem x:Name="HistoryScreen" Header="Geçmiş" Tag="{StaticResource HistoryIcon}" Style="{StaticResource ScreenTab}">
+            <!-- MaxWidth: geniş pencerede satırlar uzamaz, liste ortada dar bir sütun olarak kalır. -->
+            <DockPanel MaxWidth="600" Margin="16,24,16,0">
+
+                <TextBlock DockPanel.Dock="Top" Text="Geçmiş" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16" />
+
+                <Grid>
+                    <ListBox x:Name="HistoryList" ItemsSource="{Binding History}" Style="{StaticResource HistoryListBox}"
+                             AutomationProperties.Name="Geçmiş listesi">
+                        <ListBox.ItemTemplate>
+                            <!-- Bir satırın kalıbı. Her HistoryItem için bir kez kullanılır, Binding o nesneden okur. -->
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding WorkedText}"
+                                               FontSize="17" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel Margin="0,4,0,0">
+                                            <Ellipse x:Name="ResultDot" Width="8" Height="8" Margin="0,1,7,0"
+                                                     StrokeThickness="1.5"
+                                                     Stroke="{StaticResource MutedTextBrush}" />
+                                            <TextBlock Text="{Binding DetailText}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{StaticResource MutedTextBrush}" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <!-- Tamamlanan seansın noktası dolu, erken bitenin içi boştur.
+                                         Kırmızı yalnızca "şu an" demektir, geçmişte kullanılmaz. -->
+                                    <DataTrigger Binding="{Binding IsCompleted}" Value="True">
+                                        <Setter TargetName="ResultDot" Property="Fill" Value="{StaticResource TextBrush}" />
+                                        <Setter TargetName="ResultDot" Property="Stroke" Value="{StaticResource TextBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Yalnızca liste boşken görünür. İlk satır eklenince kendiliğinden gizlenir. -->
+                    <StackPanel VerticalAlignment="Center" Margin="24">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Items.Count, ElementName=HistoryList}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Text="Henüz biten seans yok" FontSize="17"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="En az 1 dakika çalıştığın seanslar bitince burada görünür."
+                                   Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap"
+                                   Foreground="{StaticResource MutedTextBrush}" />
+                    </StackPanel>
+                </Grid>
+
+            </DockPanel>
+        </TabItem>
+
+
+        <TabItem x:Name="SettingsScreen" Header="Ayarlar" Tag="{StaticResource SettingsIcon}" Style="{StaticResource ScreenTab}">
+            <!-- Buradaki kutular ve düğmeler odaklanınca ekran kendiliğinden kayar, ayrı bir durak gerekmez. -->
+            <ScrollViewer Style="{StaticResource ScrollingScreen}" Focusable="False" AutomationProperties.Name="Ayarlar listesi">
+                <StackPanel DataContext="{Binding Settings}" MaxWidth="600" Margin="16,24,16,0">
+                    <TextBlock Text="Ayarlar" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,10" />
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <TextBox DockPanel.Dock="Right" Text="{Binding GoalText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource NumberBox}" MaxLength="3" Margin="12,0,0,0"
+                                         AutomationProperties.Name="Günlük hedef (dakika)" />
+                                <TextBlock Text="Günlük odak hedefi (dakika)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding GoalErrorText}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource ErrorTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GoalErrorText}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <TextBlock Text="Mola süresi (dakika)" Margin="0,16,0,10" />
+                            <app:ChoicePanel>
+                                    <RadioButton Content="Otomatik" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="Otomatik mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource AutomaticBreak}}" />
+                                    <RadioButton Content="5" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="5 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes5}}" />
+                                    <RadioButton Content="10" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0,0,3,0"
+                                                 AutomationProperties.Name="10 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes10}}" />
+                                    <RadioButton Content="15" GroupName="Break" Style="{StaticResource ChoiceButton}" MinWidth="38" Margin="0"
+                                                 AutomationProperties.Name="15 dakika mola"
+                                                 IsChecked="{Binding BreakMinutes, Converter={StaticResource EqualTo}, ConverterParameter={StaticResource Minutes15}}" />
+                            </app:ChoicePanel>
+                            <TextBlock Text="Otomatik: 50 dakikadan kısa seansa 5, 90 dakikadan kısasına 10, uzununa 15 dakika."
+                                       FontSize="13" Margin="0,10,0,0" TextWrapping="Wrap"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Pencere önde değilken" FontSize="13" Margin="0,0,0,4"
+                                       Foreground="{StaticResource MutedTextBrush}" />
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowNotifications}">
+                                <TextBlock Text="Süre dolunca bildirim göster" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowMiniTimer}">
+                                <TextBlock Text="Küçük sayacı göster" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding UseShortcut}">
+                                <TextBlock Text="Ctrl+Alt+F9 ile başlat ve duraklat" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="{Binding ShortcutNote}" FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{StaticResource ErrorTextBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShortcutNote}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <CheckBox Style="{StaticResource Switch}" Margin="0" IsChecked="{Binding StartWithWindows}">
+                                <TextBlock Text="Windows ile birlikte başla" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <TextBlock Text="Pencere açılmaz, uygulama sistem tepsisinde bekler." FontSize="13"
+                                       Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Bu kartın Binding'leri BackupViewModel nesnesinden okur. -->
+                    <Border x:Name="BackupCard" Style="{StaticResource Card}"
+                            DataContext="{Binding DataContext.Backup, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                        <StackPanel>
+                            <TextBlock Text="Yedek" Margin="0,0,0,6" />
+                            <TextBlock Text="Seansların, görevlerin, XP'lerin ve ayarların tek dosyaya yazılır."
+                                       FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="Yedek al" Style="{StaticResource SecondaryButton}" MinWidth="110" Margin="0,0,8,8"
+                                        Command="{Binding BackUpCommand}" />
+                                <Button Content="Geri yükle" Style="{StaticResource SecondaryButton}" MinWidth="110" Margin="0,0,0,8"
+                                        Command="{Binding RestoreCommand}" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ResultText}" FontSize="13" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ResultText}" Value="">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
     </TabControl>
 </Window>

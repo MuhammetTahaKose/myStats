@@ -63,7 +63,7 @@ public class FocusSessionRepositoryTests : IDisposable
         _repository.Update(session, At(90));
 
         // Çalışılan süre tam sınırdadır. Anlar yuvarlansaydı Restore bu seansı reddedebilirdi.
-        FocusSession finished = Assert.Single(_repository.GetFinished());
+        FocusSession finished = Assert.Single(_repository.GetHistory()).Session;
 
         AssertSame(session, finished);
         Assert.Equal(session.Duration, finished.GetWorked(At(90)));
@@ -77,6 +77,44 @@ public class FocusSessionRepositoryTests : IDisposable
 
         Assert.Equal("2026-01-01T14:00:00.0000000+00:00", ReadValue(session, "started_at"));
         AssertSame(session, _repository.GetActive());
+    }
+
+    [Fact]
+    public void SessionWithTask_KeepsItsTaskWhenActiveAndWhenFinished()
+    {
+        UserTask task = AddTask();
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, task.Id);
+        _repository.Add(session, Start);
+
+        AssertSame(session, _repository.GetActive());
+
+        session.End(At(12));
+        _repository.Update(session, At(12));
+
+        AssertSame(session, Assert.Single(_repository.GetHistory()).Session);
+    }
+
+    [Fact]
+    public void SessionWithUnknownTask_IsRejected()
+    {
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, taskId: Guid.NewGuid());
+
+        Assert.Throws<SqliteException>(() => _repository.Add(session, Start));
+        Assert.Null(_repository.GetActive());
+    }
+
+    [Fact]
+    public void DeletedTask_KeepsItsSessions()
+    {
+        UserTask task = AddTask();
+        FocusSession session = new(TimeSpan.FromMinutes(25), Start, task.Id);
+        _repository.Add(session, Start);
+        session.End(At(12));
+        _repository.Update(session, At(12));
+
+        new TaskRepository(_database).Delete(task.Id, At(20));
+
+        AssertSame(session, Assert.Single(_repository.GetHistory()).Session);
     }
 
     [Fact]
@@ -100,24 +138,24 @@ public class FocusSessionRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void GetFinished_ReturnsNewestFirst()
+    public void GetHistory_ReturnsNewestFirst()
     {
         // Eklenme sırası bilerek karışık, sırayı SQL kurmalı.
         FocusSession middle = AddEndedSession(At(100), minutes: 10);
         FocusSession newest = AddEndedSession(At(200), minutes: 10);
         FocusSession oldest = AddEndedSession(Start, minutes: 10);
 
-        Assert.Equal([newest.Id, middle.Id, oldest.Id], _repository.GetFinished().Select(session => session.Id));
+        Assert.Equal([newest.Id, middle.Id, oldest.Id], _repository.GetHistory().Select(entry => entry.Session.Id));
     }
 
     [Fact]
-    public void GetFinished_IgnoresActiveAndDeletedSessions()
+    public void GetHistory_IgnoresActiveAndDeletedSessions()
     {
         FocusSession finished = AddEndedSession(Start, minutes: 10);
         MarkDeleted(AddEndedSession(At(100), minutes: 10));
         AddSession(At(200));
 
-        AssertSame(finished, Assert.Single(_repository.GetFinished()));
+        AssertSame(finished, Assert.Single(_repository.GetHistory()).Session);
     }
 
     [Fact]
@@ -127,7 +165,7 @@ public class FocusSessionRepositoryTests : IDisposable
         session.End(Start.AddSeconds(59));
         _repository.Update(session, At(1));
 
-        Assert.Empty(_repository.GetFinished());
+        Assert.Empty(_repository.GetHistory());
         Assert.Null(_repository.GetActive());
         Assert.NotNull(ReadValue(session, "deleted_at"));
     }
@@ -144,7 +182,7 @@ public class FocusSessionRepositoryTests : IDisposable
 
         Assert.Equal(createdAt, ReadValue(session, "created_at"));
         Assert.NotEqual(createdAt, ReadValue(session, "updated_at"));
-        AssertSame(other, _repository.GetFinished()[1]);
+        AssertSame(other, _repository.GetHistory()[1].Session);
     }
 
     [Fact]
@@ -197,7 +235,33 @@ public class FocusSessionRepositoryTests : IDisposable
         reopened.Update(restored, At(300));
 
         Assert.Null(reopened.GetActive());
-        Assert.Equal(At(25), Assert.Single(reopened.GetFinished()).EndedAt);
+        Assert.Equal(At(25), Assert.Single(reopened.GetHistory()).Session.EndedAt);
+    }
+
+    [Fact]
+    public void History_ReadsTaskTitles_AlsoOfDeletedTasks()
+    {
+        TaskRepository tasks = new(new Database(Path.Combine(_folder, "test.db")));
+        UserTask kept = UserTask.Create("Ödev", TaskSize.Small);
+        UserTask deleted = UserTask.Create("Silinen", TaskSize.Small);
+        tasks.Add(kept, Start);
+        tasks.Add(deleted, Start);
+
+        AddFinished(Start, taskId: null);
+        AddFinished(At(100), kept.Id);
+        AddFinished(At(200), deleted.Id);
+        tasks.Update(kept.Edit("Yeni ad", TaskSize.Small), At(300));
+        tasks.Delete(deleted.Id, At(300));
+
+        Assert.Equal(["Silinen", "Yeni ad", null], _repository.GetHistory().Select(entry => entry.TaskTitle));
+
+        void AddFinished(DateTimeOffset start, Guid? taskId)
+        {
+            FocusSession session = new(TimeSpan.FromMinutes(25), start, taskId);
+            _repository.Add(session, start);
+            session.End(start.AddMinutes(25));
+            _repository.Update(session, start.AddMinutes(25));
+        }
     }
 
     // Uygulamayı kapatıp açmayı taklit eder: bellekteki nesneler yenidir, yalnızca dosya aynıdır.
@@ -215,10 +279,19 @@ public class FocusSessionRepositoryTests : IDisposable
         Assert.Equal(expected.Id, actual.Id);
         Assert.Equal(expected.Duration, actual.Duration);
         Assert.Equal(expected.StartedAt, actual.StartedAt);
+        Assert.Equal(expected.TaskId, actual.TaskId);
         Assert.Equal(expected.TotalPaused, actual.TotalPaused);
         Assert.Equal(expected.PausedAt, actual.PausedAt);
         Assert.Equal(expected.EndedAt, actual.EndedAt);
         Assert.Equal(expected.GetRemaining(At(20)), actual.GetRemaining(At(20)));
+    }
+
+    private UserTask AddTask()
+    {
+        UserTask task = UserTask.Create("Veri yapıları ödevi", TaskSize.Medium);
+        new TaskRepository(_database).Add(task, Start);
+
+        return task;
     }
 
     private FocusSession AddSession(DateTimeOffset startedAt)
