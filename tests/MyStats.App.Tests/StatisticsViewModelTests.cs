@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyStats.Domain;
 
 namespace MyStats.App.Tests;
@@ -16,7 +17,7 @@ public class StatisticsViewModelTests : IDisposable
 
         Assert.False(page.HasSessions);
         Assert.Equal(("0 dk", "-", "-"), (page.WeekText, page.AverageText, page.BestHourText));
-        Assert.All(page.DayBars, bar => Assert.Equal(BarKind.Empty, bar.Kind));
+        Assert.All(Statistics.Week.Bars, bar => Assert.Equal(BarKind.Empty, bar.Kind));
     }
 
     [Fact]
@@ -27,7 +28,7 @@ public class StatisticsViewModelTests : IDisposable
 
         Assert.True(page.HasSessions);
         Assert.Equal(("25 dk", "25 dk", "17:00"), (page.WeekText, page.AverageText, page.BestHourText));
-        Assert.Equal(new ChartBar("Per", "25", 1, BarKind.Now, "Perşembe: 25 dk"), page.DayBars[3]);
+        Assert.Equal(new ChartBar("Per", "25", 1, BarKind.Now, "Perşembe: 25 dk", new DateOnly(2026, 1, 1)), Statistics.Week.Bars[3]);
         Assert.Equal(new ChartBar("", "", 1, BarKind.Best, "17:00: 25 dk"), page.HourBars[17]);
     }
 
@@ -40,9 +41,9 @@ public class StatisticsViewModelTests : IDisposable
         _app.WorkAndEnd(minutes: 10);
         StatisticsPage page = Open();
 
-        Assert.Equal(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"], page.DayBars.Select(bar => bar.Label));
-        Assert.Equal((1, BarKind.Normal), (page.DayBars[3].Ratio, page.DayBars[3].Kind));
-        Assert.Equal((0.5, BarKind.Now), (page.DayBars[4].Ratio, page.DayBars[4].Kind));
+        Assert.Equal(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"], Statistics.Week.Bars.Select(bar => bar.Label));
+        Assert.Equal((1, BarKind.Normal), (Statistics.Week.Bars[3].Ratio, Statistics.Week.Bars[3].Kind));
+        Assert.Equal((0.5, BarKind.Now), (Statistics.Week.Bars[4].Ratio, Statistics.Week.Bars[4].Kind));
 
         // Çubukların toplamı üstteki sayıya eşittir.
         Assert.Equal("30 dk", page.WeekText);
@@ -57,8 +58,8 @@ public class StatisticsViewModelTests : IDisposable
         Assert.Equal(7 * 26, days.Count);
 
         // Son sütun bu haftadır. Perşembe dördüncü satırdır, cuma ve sonrası henüz gelmedi.
-        Assert.Equal(new HeatDay(1, true, "1 Oca 2026: 25 dk"), days[3 * 26 + 25]);
-        Assert.Equal(new HeatDay(0, false, "31 Ara 2025: 0 dk"), days[2 * 26 + 25]);
+        Assert.Equal(new HeatDay(1, true, "1 Oca 2026: 25 dk", new DateOnly(2026, 1, 1)), days[3 * 26 + 25]);
+        Assert.Equal(new HeatDay(0, false, "31 Ara 2025: 0 dk", new DateOnly(2025, 12, 31)), days[2 * 26 + 25]);
         Assert.Null(days[4 * 26 + 25].Level);
         Assert.Equal("7 Tem 2025: 0 dk", days[0].Description);
         Assert.Equal(3, days.Count(day => day.Level == null));
@@ -116,9 +117,104 @@ public class StatisticsViewModelTests : IDisposable
     private static StatisticsPage CreatePage(DateOnly today) =>
         new(FocusStatistics.Create([], today, TimeZoneInfo.Utc));
 
+    [Fact]
+    public void SelectedDay_ShowsItsWeek()
+    {
+        WorkOnThreeDays();
+
+        Assert.False(Statistics.HasSelection);
+        Assert.Equal(["", "", "", "", "20", "", ""], Statistics.Week.Bars.Select(bar => bar.Text));
+
+        Select(new DateOnly(2026, 1, 2));
+
+        Assert.True(Statistics.HasSelection);
+        Assert.Equal("29 Aralık 2025 - 4 Ocak 2026", Statistics.Week.RangeText);
+        Assert.Equal(["", "", "", "25", "10", "", ""], Statistics.Week.Bars.Select(bar => bar.Text));
+
+        // Geçmiş haftada bugün yoktur, kırmızı çubuk da olmaz.
+        Assert.DoesNotContain(Statistics.Week.Bars, bar => bar.Kind == BarKind.Now);
+    }
+
+    [Fact]
+    public void SelectingTheSameDayAgain_ReturnsToThisWeek()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 1));
+        Select(new DateOnly(2026, 1, 1));
+
+        Assert.Null(Statistics.SelectedDay);
+        Assert.Equal(new DateOnly(2026, 1, 5), Statistics.Week.Monday);
+    }
+
+    [Fact]
+    public void ClearingAndReopening_ReturnToThisWeek()
+    {
+        WorkOnThreeDays();
+
+        Select(new DateOnly(2026, 1, 1));
+        Statistics.ClearSelectionCommand.Execute(null);
+        Assert.Equal((null, new DateOnly(2026, 1, 5)), (Statistics.SelectedDay, Statistics.Week.Monday));
+
+        Select(new DateOnly(2026, 1, 1));
+        Statistics.Reload();
+        Assert.Equal((null, new DateOnly(2026, 1, 5)), (Statistics.SelectedDay, Statistics.Week.Monday));
+    }
+
+    [Fact]
+    public void AnotherDayOfTheSameWeek_KeepsTheChart()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 1));
+        WeekChart week = Statistics.Week;
+        Select(new DateOnly(2026, 1, 2));
+
+        // Çubuklar yeniden kurulsaydı basılan günün klavye odağı kaybolurdu.
+        Assert.Same(week, Statistics.Week);
+        Assert.Equal(new DateOnly(2026, 1, 2), Statistics.SelectedDay);
+    }
+
+    [Fact]
+    public void DaysThatHaveNotCome_CannotBeSelected()
+    {
+        StatisticsPage page = Open();
+
+        // Bugün perşembe: cuma, cumartesi ve pazar iki yerde de seçilecek bir gün taşımaz.
+        Assert.Equal(3, Statistics.Week.Bars.Count(bar => bar.Day == null));
+        Assert.All(Statistics.Week.Bars.Skip(4), bar => Assert.Null(bar.Day));
+        Assert.All(page.HeatDays, day => Assert.Equal(day.Level == null, day.Day == null));
+    }
+
+    [Theory]
+    [InlineData("2026-10-12", "12-18 Ekim 2026")]
+    [InlineData("2026-09-28", "28 Eylül - 4 Ekim 2026")]
+    [InlineData("2026-12-28", "28 Aralık 2026 - 3 Ocak 2027")]
+    public void RangeText_RepeatsOnlyWhatChanges(string monday, string expected)
+    {
+        DateOnly day = DateOnly.Parse(monday, CultureInfo.InvariantCulture);
+
+        Assert.Equal(expected, new WeekChart(FocusStatistics.Create([], day, TimeZoneInfo.Utc), day).RangeText);
+    }
+
+    private StatisticsViewModel Statistics => _app.Main.Statistics;
+
+    private void Select(DateOnly day) => Statistics.SelectDayCommand.Execute(day);
+
+    /// <summary>1 Ocak perşembe 25, 2 Ocak cuma 10 ve sonraki cuma 20 dakika çalışır. Bugün 9 Ocak olur.</summary>
+    private void WorkOnThreeDays()
+    {
+        _app.WorkAndEnd(minutes: 25);
+        _app.Timer.NewSessionCommand.Execute(null);
+        _app.Clock.Advance(minutes: 24 * 60);
+        _app.WorkAndEnd(minutes: 10);
+        _app.Timer.NewSessionCommand.Execute(null);
+        _app.Clock.Advance(minutes: 7 * 24 * 60);
+        _app.WorkAndEnd(minutes: 20);
+        Statistics.Reload();
+    }
+
     private StatisticsPage Open()
     {
-        _app.Main.Statistics.Reload();
-        return _app.Main.Statistics.Page;
+        Statistics.Reload();
+        return Statistics.Page;
     }
 }

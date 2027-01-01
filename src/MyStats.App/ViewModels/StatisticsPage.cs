@@ -3,7 +3,7 @@ using MyStats.Domain;
 
 namespace MyStats.App;
 
-/// <summary>İstatistik ekranında okunacak yazılar ve çizilecek çubuklar. Oluştuktan sonra değişmez.</summary>
+/// <summary>İstatistik ekranının seçimden etkilenmeyen yazıları ve çizimleri. Oluştuktan sonra değişmez.</summary>
 public class StatisticsPage
 {
     // Windows'un dili ne olursa olsun gün adları Türkçe yazılır.
@@ -19,7 +19,6 @@ public class StatisticsPage
         AverageText = statistics.AverageSession is { } average ? DurationText.Format(average) : NoValue;
         RecentText = $"Son 4 hafta, {statistics.RecentSessions} seans";
         BestHourText = statistics.BestHour is { } hour ? FormatHour(hour) : NoValue;
-        DayBars = CreateDayBars(statistics);
         HourBars = CreateHourBars(statistics);
         HeatDays = CreateHeatDays(statistics);
         MonthLabels = CreateMonthLabels(statistics.Today);
@@ -39,9 +38,6 @@ public class StatisticsPage
 
     public string BestHourText { get; }
 
-    /// <summary>Bu haftanın yedi günü, pazartesiden pazara.</summary>
-    public IReadOnlyList<ChartBar> DayBars { get; }
-
     /// <summary>Günün 24 saati.</summary>
     public IReadOnlyList<ChartBar> HourBars { get; }
 
@@ -56,27 +52,6 @@ public class StatisticsPage
 
     public string WorkedDaysText { get; }
 
-    private static List<ChartBar> CreateDayBars(FocusStatistics statistics)
-    {
-        List<DateOnly> days = Enumerable.Range(0, 7).Select(statistics.Monday.AddDays).ToList();
-        TimeSpan longest = days.Max(statistics.GetDay);
-
-        return days.Select(day =>
-        {
-            TimeSpan worked = statistics.GetDay(day);
-            BarKind kind = worked == TimeSpan.Zero ? BarKind.Empty
-                : day == statistics.Today ? BarKind.Now
-                : BarKind.Normal;
-
-            return new ChartBar(
-                day.ToString("ddd", Turkish),
-                kind == BarKind.Empty ? "" : ((int)worked.TotalMinutes).ToString(CultureInfo.InvariantCulture),
-                GetRatio(worked, longest),
-                kind,
-                $"{day.ToString("dddd", Turkish)}: {DurationText.Format(worked)}");
-        }).ToList();
-    }
-
     private static List<ChartBar> CreateHourBars(FocusStatistics statistics)
     {
         TimeSpan longest = statistics.Hours.Max();
@@ -88,7 +63,7 @@ public class StatisticsPage
                 : BarKind.Dim;
 
             return new ChartBar(
-                "", "", GetRatio(worked, longest), kind,
+                "", "", ChartBar.GetRatio(worked, longest), kind,
                 $"{FormatHour(hour)}: {DurationText.Format(worked)}");
         }).ToList();
     }
@@ -106,11 +81,12 @@ public class StatisticsPage
                 TimeSpan worked = statistics.GetDay(day);
 
                 days.Add(day > statistics.Today
-                    ? new HeatDay(null, false, "")
+                    ? new HeatDay(null, false, "", null)
                     : new HeatDay(
                         FocusStatistics.GetHeatLevel(worked),
                         day == statistics.Today,
-                        $"{day.ToString("d MMM yyyy", Turkish)}: {DurationText.Format(worked)}"));
+                        $"{day.ToString("d MMM yyyy", Turkish)}: {DurationText.Format(worked)}",
+                        day));
             }
         }
 
@@ -140,10 +116,6 @@ public class StatisticsPage
 
         return labels;
     }
-
-    // Hiç çalışma yoksa en uzun değer 0'dır ve bölme yapılamaz.
-    private static double GetRatio(TimeSpan value, TimeSpan longest) =>
-        longest == TimeSpan.Zero ? 0 : value / longest;
 
     private static string FormatHour(int hour) => $"{hour:00}:00";
 }

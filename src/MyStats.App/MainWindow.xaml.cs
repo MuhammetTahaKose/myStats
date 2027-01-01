@@ -80,6 +80,7 @@ public partial class MainWindow : Window
         _timer.SessionFinished += _ => PlaySummary(_timer.Summary!, isNew: true);
         _tasks.PropertyChanged += Tasks_PropertyChanged;
         _tasks.Items.CollectionChanged += Tasks_CollectionChanged;
+        viewModel.Statistics.PropertyChanged += Statistics_PropertyChanged;
 
         // Sonuç yazısı kartın en altındadır, ekranın dışında kalabilir. Loaded: yazı yerleştikten sonra kaydırılır.
         viewModel.Backup.PropertyChanged += (_, _) =>
@@ -165,6 +166,28 @@ public partial class MainWindow : Window
 
         ShowState();
     }
+
+    // Hafta değişince çubuklar yeniden kurulur. Basılan çubukla birlikte klavye odağı da kaybolurdu, ekrana geri verilir.
+    // Background: WPF, kaldırılan çubuğun odağını Loaded'dan sonra geri alır. Daha erken bakılsaydı odak yerinde sanılırdı.
+    private void Statistics_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(StatisticsViewModel.SelectedDay) && StatisticsScroller.IsKeyboardFocusWithin)
+        {
+            Dispatcher.InvokeAsync(
+                () =>
+                {
+                    if (!StatisticsScroller.IsKeyboardFocusWithin)
+                    {
+                        StatisticsScroller.Focus();
+                    }
+                },
+                DispatcherPriority.Background);
+        }
+    }
+
+    // Günler ve tuşlar tıklamayı kendileri karşılar (Handled), buraya yalnızca boşluğa yapılan tıklama ulaşır.
+    private void Statistics_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        _viewModel.Statistics.ClearSelectionCommand.Execute(null);
 
     // Kalem düğmesine basınca düzenlenecek yazı hazır beklesin.
     private void Tasks_PropertyChanged(object? sender, PropertyChangedEventArgs e)

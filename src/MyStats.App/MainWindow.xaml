@@ -473,10 +473,10 @@
 
         <TabItem x:Name="StatisticsScreen" Header="İstatistik" Tag="{StaticResource StatisticsIcon}"
                  Style="{StaticResource ScreenTab}">
-            <!-- Buradaki Binding'ler StatisticsPage nesnesinden okur. -->
-            <Grid DataContext="{Binding Statistics.Page}">
-                <ScrollViewer Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="İstatistikler"
-                              Visibility="{Binding HasSessions, Converter={StaticResource ShowIf}}">
+            <!-- Buradaki Binding'ler StatisticsViewModel nesnesinden okur. -->
+            <Grid DataContext="{Binding Statistics}" Background="Transparent" MouseLeftButtonUp="Statistics_MouseLeftButtonUp">
+                <ScrollViewer x:Name="StatisticsScroller" Style="{StaticResource ScrollingScreen}" AutomationProperties.Name="İstatistikler"
+                              Visibility="{Binding Page.HasSessions, Converter={StaticResource ShowIf}}">
                     <StackPanel MaxWidth="920" Margin="16,18,16,0">
                         <TextBlock Text="İstatistik" FontSize="22" FontWeight="SemiBold" Margin="6,0,0,4" />
 
@@ -485,21 +485,21 @@
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Bu hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding WeekText}" FontSize="28" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding LastWeekText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Page.WeekText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Page.LastWeekText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Ortalama seans" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding AverageText}" FontSize="28" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding RecentText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Page.AverageText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Page.RecentText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="En verimli saat" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding BestHourText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Page.BestHourText}" FontSize="28" FontWeight="SemiBold" />
                                     <TextBlock Text="Son 4 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
                             </Border>
@@ -508,8 +508,17 @@
                         <UniformGrid x:Name="StatisticsCharts">
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Günlere göre dakika" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <ItemsControl ItemsSource="{Binding DayBars}" Focusable="False">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Week.RangeText}" FontSize="13"
+                                                   Visibility="{Binding HasSelection, Converter={StaticResource ShowIf}}" />
+                                        <!-- İkisi yan yana sığmazsa tarih kalır, başlık kısalır. Alt satıra geçseydi grafik kayardı. -->
+                                        <TextBlock Text="Günlere göre dakika" FontSize="13" Margin="0,0,8,0" TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                    </DockPanel>
+                                    <!-- Once: Tab gruba bir kez uğrar, günler arasında ok tuşları gezdirir. -->
+                                    <ItemsControl ItemsSource="{Binding Week.Bars}" Focusable="False"
+                                                  KeyboardNavigation.TabNavigation="Once"
+                                                  KeyboardNavigation.DirectionalNavigation="Contained">
                                         <ItemsControl.ItemsPanel>
                                             <!-- Rows="1": yedi çubuk eşit genişlikte yan yana durur. -->
                                             <ItemsPanelTemplate>
@@ -518,8 +527,7 @@
                                         </ItemsControl.ItemsPanel>
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <!-- Saydam zemin, çubuğun üstündeki boşluğu da fareye açar. -->
-                                                <Border Background="Transparent" ToolTip="{Binding Description}">
+                                                <Button Style="{StaticResource DayColumn}">
                                                     <StackPanel>
                                                         <!-- 140: en uzun çubuk (110) ve üstündeki sayı -->
                                                         <DockPanel Height="140" LastChildFill="False">
@@ -532,7 +540,7 @@
                                                         <TextBlock Text="{Binding Label}" FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"
                                                                    Foreground="{StaticResource MutedTextBrush}" />
                                                     </StackPanel>
-                                                </Border>
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -541,7 +549,7 @@
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Günün saatleri" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <ItemsControl ItemsSource="{Binding HourBars}" Focusable="False">
+                                    <ItemsControl ItemsSource="{Binding Page.HourBars}" Focusable="False">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <UniformGrid Rows="1" />
@@ -572,8 +580,15 @@
                             <DockPanel>
                                 <!-- Yanını ApplyLayout seçer: genişken solda, darken üstte. -->
                                 <StackPanel x:Name="HeatmapText" VerticalAlignment="Center">
+                                    <!-- Canvas yer kaplamaz: tuş çıkınca harita kaymaz ve aynı kareye yeniden tıklanabilir. -->
+                                    <Canvas HorizontalAlignment="Right">
+                                        <Button Canvas.Right="0" Canvas.Top="-4" Content="Genel görünüm" Style="{StaticResource SecondaryButton}"
+                                                Width="104" Height="24" Margin="0" FontSize="12"
+                                                Command="{Binding ClearSelectionCommand}"
+                                                Visibility="{Binding HasSelection, Converter={StaticResource ShowIf}}" />
+                                    </Canvas>
                                     <TextBlock Text="Son 26 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding WorkedDaysText}" FontSize="17" FontWeight="SemiBold" Margin="0,2,0,4" />
+                                    <TextBlock Text="{Binding Page.WorkedDaysText}" FontSize="17" FontWeight="SemiBold" Margin="0,2,0,4" />
                                     <WrapPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,6,12,0">
                                             <Border Style="{StaticResource LegendSquare}" Background="{StaticResource Heat0Brush}" />
@@ -609,7 +624,7 @@
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
 
-                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding MonthLabels}" Focusable="False" Margin="0,0,0,2">
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Page.MonthLabels}" Focusable="False" Margin="0,0,0,2">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate>
                                                 <app:MonthLabelPanel />
@@ -647,7 +662,9 @@
                                     </UniformGrid>
 
                                     <Viewbox Grid.Row="1" Grid.Column="1" StretchDirection="DownOnly">
-                                        <ItemsControl ItemsSource="{Binding HeatDays}" Focusable="False"
+                                        <ItemsControl ItemsSource="{Binding Page.HeatDays}" Focusable="False"
+                                                      KeyboardNavigation.TabNavigation="Once"
+                                                      KeyboardNavigation.DirectionalNavigation="Contained"
                                                       AutomationProperties.Name="Isı haritası">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
@@ -656,7 +673,7 @@
                                             </ItemsControl.ItemsPanel>
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border Style="{StaticResource HeatSquare}" ToolTip="{Binding Description}" />
+                                                    <Button Style="{StaticResource DaySquare}" />
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -672,7 +689,7 @@
                         <Style TargetType="StackPanel">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasSessions}" Value="False">
+                                <DataTrigger Binding="{Binding Page.HasSessions}" Value="False">
                                     <Setter Property="Visibility" Value="Visible" />
                                 </DataTrigger>
                             </Style.Triggers>
