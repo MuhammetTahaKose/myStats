@@ -22,6 +22,7 @@ public class StatisticsPage
         DayBars = CreateDayBars(statistics);
         HourBars = CreateHourBars(statistics);
         HeatDays = CreateHeatDays(statistics);
+        MonthLabels = CreateMonthLabels(statistics.Today);
         WorkedDaysText = $"{statistics.Days.Count} gün çalışıldı";
     }
 
@@ -49,6 +50,9 @@ public class StatisticsPage
     /// önce 26 haftanın pazartesileri, sonra salıları.
     /// </summary>
     public IReadOnlyList<HeatDay> HeatDays { get; }
+
+    /// <summary>Haritanın üstündeki yazılar, her hafta için bir tane. Ay başlamayan haftanınki boştur.</summary>
+    public IReadOnlyList<string> MonthLabels { get; }
 
     public string WorkedDaysText { get; }
 
@@ -111,6 +115,30 @@ public class StatisticsPage
         }
 
         return days;
+    }
+
+    private static string[] CreateMonthLabels(DateOnly today)
+    {
+        DateOnly first = FocusStatistics.GetFirstDay(today);
+        string[] labels = new string[FocusStatistics.Weeks];
+        Array.Fill(labels, "");
+
+        // Haritanın ilk ayı çoğu zaman haritadan önce başlamıştır, adı yine de ilk haftanın üstünde durur.
+        labels[0] = first.ToString("MMM", Turkish);
+
+        DateOnly nextMonth = new DateOnly(first.Year, first.Month, 1).AddMonths(1);
+
+        // Henüz başlamayan ayın adı yazılmaz.
+        for (DateOnly month = nextMonth; month <= today; month = month.AddMonths(1))
+        {
+            // Tarihten sütuna: ilk pazartesiden beri geçen günün 7'ye bölümü haftadır, kalanı haftanın günü olurdu.
+            int week = (month.DayNumber - first.DayNumber) / 7;
+
+            // Yıl yalnızca değiştiği yerde yazılır.
+            labels[week] = month.ToString(month.Month == 1 ? "MMM yyyy" : "MMM", Turkish);
+        }
+
+        return labels;
     }
 
     // Hiç çalışma yoksa en uzun değer 0'dır ve bölme yapılamaz.
