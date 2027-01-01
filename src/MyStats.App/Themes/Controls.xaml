@@ -416,6 +416,51 @@
     </Style>
 
     <!--
+        Hafta grafiğinde seçili günün görünüşü: çubuk beyazlaşır, günün adı belirginleşir ve altına kısa bir çizgi gelir.
+        Seçimi düğme (DayColumn) bilir, içindeki parçalar ona bakar.
+    -->
+    <Style x:Key="WeekBar" TargetType="Border" BasedOn="{StaticResource Bar}">
+        <Style.Triggers>
+            <!-- Yalnızca Normal: bugünün çubuğu seçilince de kırmızı kalır. -->
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding (Selector.IsSelected), RelativeSource={RelativeSource AncestorType=Button}}" Value="True" />
+                    <Condition Binding="{Binding Kind}" Value="Normal" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Background" Value="{StaticResource TextBrush}" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="WeekLabel" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding (Selector.IsSelected), RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="WeekMark" TargetType="Border">
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="3" />
+        <Setter Property="CornerRadius" Value="1.5" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <!-- Eksi kenar boşluğu çizgiyi yazının altına indirir, satırın boyu değişmez. -->
+        <Setter Property="Margin" Value="0,0,0,-6" />
+        <Setter Property="Background" Value="{StaticResource TextBrush}" />
+        <Setter Property="Visibility" Value="Hidden" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding (Selector.IsSelected), RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!--
         İpucu (tooltip): fare bir öğenin üstünde durunca çıkan kutu. Stilin adı (x:Key) yoktur,
         bu yüzden uygulamadaki bütün ipuçlarına kendiliğinden uygulanır (implicit style).
     -->
@@ -504,7 +549,7 @@
                 </MultiBinding>
             </Setter.Value>
         </Setter>
-        <!-- Klavye odağı soluk, seçim beyaz çerçevedir: ikisi karışmasın. -->
+        <!-- Klavye odağı soluk bir çerçevedir, seçimin çerçevesi yoktur: ikisi karışmasın. -->
         <Setter Property="FocusVisualStyle">
             <Setter.Value>
                 <Style TargetType="Control">
@@ -539,18 +584,24 @@
                         <Border x:Name="Ring" CornerRadius="5" BorderThickness="2" Visibility="Hidden"
                                 BorderBrush="{StaticResource ControlBorderBrush}" />
                         <Border x:Name="Square" Style="{StaticResource HeatSquare}" />
+                        <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{StaticResource TextBrush}" Visibility="Hidden" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
-                        <!-- Kare küçülür, çevresinde boşluk kalır: çerçeve açık renkli karede de seçilir. -->
+                        <!-- Sonraki trigger öncekini ezer: seçili karede fare çerçevesi çıkmaz. -->
                         <Trigger Property="Selector.IsSelected" Value="True">
-                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Ring" Property="BorderBrush" Value="{StaticResource TextBrush}" />
-                            <Setter TargetName="Square" Property="Width" Value="12" />
-                            <Setter TargetName="Square" Property="Height" Value="12" />
+                            <Setter TargetName="Ring" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- Açık renkli iki kademede beyaz nokta görünmezdi, orada koyudur. -->
+                        <DataTrigger Binding="{Binding Level}" Value="3">
+                            <Setter TargetName="Dot" Property="Fill" Value="{StaticResource WindowBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="4">
+                            <Setter TargetName="Dot" Property="Fill" Value="{StaticResource WindowBrush}" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -565,17 +616,12 @@
                 <ControlTemplate TargetType="Button">
                     <Grid>
                         <!-- Saydam zemin, çubuğun üstündeki boşluğu da tıklanabilir yapar. -->
-                        <Border x:Name="Frame" Margin="0,5,0,-5" CornerRadius="8" BorderThickness="1.5"
-                                Background="Transparent" BorderBrush="Transparent" />
+                        <Border x:Name="Frame" Margin="0,5,0,-5" CornerRadius="8" Background="Transparent" />
                         <ContentPresenter />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Frame" Property="Background" Value="{StaticResource ControlHoverBrush}" />
-                        </Trigger>
-                        <Trigger Property="Selector.IsSelected" Value="True">
-                            <Setter TargetName="Frame" Property="Background" Value="{StaticResource ControlHoverBrush}" />
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{StaticResource TextBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -290,7 +290,9 @@ public partial class MainWindow : Window
         StatisticsCharts.Columns = isWide ? 2 : 1;
         DockPanel.SetDock(HeatmapText, isWide ? Dock.Left : Dock.Top);
         HeatmapText.Width = isWide ? 210 : double.NaN;
-        HeatmapText.Margin = isWide ? new Thickness(0, 0, 20, 0) : new Thickness(0, 0, 0, 14);
+
+        // Darken yazıların üstünde "Genel görünüm" tuşuna hep yer ayrılır. Genişken yazılar ortadadır, yer zaten vardır.
+        HeatmapText.Margin = isWide ? new Thickness(0, 0, 20, 0) : new Thickness(0, 34, 0, 14);
 
         // Çubuğun çevresine ve pencerenin kenarlarına 44 birim kalır. 92 birim, geniş pencerede yeterli.
         Resources["ScreenTabWidth"] = Math.Min(92, (window.Width - 44) / Screens.Items.Count);

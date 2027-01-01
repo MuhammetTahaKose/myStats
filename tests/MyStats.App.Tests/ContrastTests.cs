@@ -27,6 +27,20 @@ public class ContrastTests
         Assert.True(ratio >= 4.5, $"{text} / {background}: {ratio:0.00}");
     });
 
+    // Yazı olmayan işaretlerde WCAG AA ölçütü 3'tür. Renkler Controls.xaml'deki DaySquare stilindeki gibidir.
+    [Theory]
+    [InlineData("TextBrush", "Heat0Brush")]
+    [InlineData("TextBrush", "Heat1Brush")]
+    [InlineData("TextBrush", "Heat2Brush")]
+    [InlineData("WindowBrush", "Heat3Brush")]
+    [InlineData("WindowBrush", "Heat4Brush")]
+    public void SelectedDayDot_IsVisible(string dot, string square) => Sta.Run(() =>
+    {
+        double ratio = GetContrast(ReadColor(dot), ReadColor(square));
+
+        Assert.True(ratio >= 3, $"{dot} / {square}: {ratio:0.00}");
+    });
+
     [Fact]
     public void GetContrast_BlackOnWhite_IsHighest() => Assert.Equal(21, GetContrast(Colors.Black, Colors.White), precision: 5);
 
