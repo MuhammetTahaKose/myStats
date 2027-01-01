@@ -2,6 +2,31 @@
 
 Sürüm numaraları [Semantic Versioning](https://semver.org/lang/tr/) kuralına uyar: `BÜYÜK.KÜÇÜK.YAMA`.
 
+## [1.1.0] - 2027-01-01
+
+İstatistik ekranında artık bir gün seçilebiliyor: ekran o günü ve haftasını gösteriyor.
+
+### Eklendi
+
+- Isı haritasında veya hafta grafiğinde bir güne tıklayınca hafta grafiği ve üç kart o haftayı, "Günün saatleri" yalnızca o günü gösterir
+- Seçim "Genel görünüm" tuşuyla, boşluğa veya aynı güne yeniden tıklayarak kaldırılır. Günler klavyeyle de seçilebilir
+- Seçili gün haritada bir noktayla, hafta grafiğinde beyaz çubuk ve alt çizgiyle belli olur. Kırmızı yalnızca bugünün rengidir
+- Isı haritasında ay ve gün adları
+
+### Değişti
+
+- İpuçları uygulamanın koyu görünümüne uyar
+
+### Önceki sürümden geçiş
+
+- Kayıt dosyasının yapısı değişmedi, bütün kayıtlar yerinde kalır.
+
+### Bilinen sınırlar
+
+- Seçilen günün seansları ve görevleri listelenmez, yalnızca süreler görünür.
+- Yalnızca son 26 haftanın günleri seçilebilir.
+- v1.0.0'da yazılan sınırlar sürüyor.
+
 ## [1.0.0] - 2026-12-31
 
 Planlanan ilk sürümün bütün özellikleri tamamlandı: ayarlar, günlük hedef, yedekleme ve kurulum dosyası eklendi.
