@@ -37,6 +37,30 @@ public class MainWindowTests
 
         // Küçük sayacın kaynak adları da burada denenmiş olur.
         _ = new MiniTimerWindow(app.Timer, app.Main.SettingsStore, window);
+
+        CheckToolTips(application);
+    }
+
+    // Ayrı bir test değildir: bir süreçte yalnızca bir Application kurulabilir, ortak stiller de ondan okunur.
+    private static void CheckToolTips(Application application)
+    {
+        // Stil adıyla istenmez. Yeni eklenen bir ipucu da koyu görünümü böyle alır.
+        ToolTip shortTip = MeasureToolTip("Düzenle");
+        ToolTip longTip = MeasureToolTip(string.Join(" ", Enumerable.Repeat("uzun ipucu", 20)));
+
+        Assert.Same(application.FindResource("CardBrush"), shortTip.Background);
+        Assert.Same(application.FindResource("TextBrush"), shortTip.Foreground);
+
+        // Uzun metin genişlemek yerine alt satıra geçer.
+        Assert.True(longTip.DesiredSize.Width <= longTip.MaxWidth);
+        Assert.True(longTip.DesiredSize.Height > shortTip.DesiredSize.Height * 2);
+    }
+
+    private static ToolTip MeasureToolTip(string text)
+    {
+        ToolTip tip = new() { Content = text };
+        tip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return tip;
     }
 
     private static void ShowEveryScreen(TabControl screens)
