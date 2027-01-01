@@ -252,3 +252,31 @@ kalan     = süre - çalışılan
 **Karma (hash) denetimi:** Betik, indirdiği aracın SHA-256 değerini beklenenle karşılaştırır. Bir bit bile farklıysa çalıştırmaz.
 
 **Anlamsal sürümleme (semantic versioning):** `BÜYÜK.KÜÇÜK.YAMA`. 1.0.0 "hiç hata yok" değil, "bundan sonra uyumu bozan değişiklik BÜYÜK sayıyı artırır" sözüdür. Bu uygulamada söz, eski kayıtların her yeni sürümde açılmasıdır.
+
+## v1.1.0: Gün seçme
+
+### Arayüz
+
+**Ortak stil (implicit style):** Adı (`x:Key`) olmayan stil, o türdeki her öğeye kendiliğinden uygulanır. İpuçlarının hepsi böyle tek yerden koyu oldu, sonradan eklenen ipucu da ek ayar istemez.
+
+**Kalıp ve tetikleyici (`ControlTemplate`, trigger):** Kalıp, öğenin nasıl çizileceğini söyler. Trigger, bir koşul doğruyken kalıptaki bir parçayı değiştirir: gün seçilince nokta görünür. Birden çok trigger aynı özelliği değiştirirse sonda yazılan kazanır.
+
+**Yerleşimi oynatmayan öğe:** `Canvas` içindeki tuş yer kaplamaz, `Hidden` görünmez ama yerini korur, `Collapsed` yerini de bırakır. Tuş çıkınca harita kaysaydı aynı kareye ikinci tıklama ıskalardı.
+
+### Durum
+
+**Seçim durumu (selection state):** Seçili gün yalnızca `StatisticsViewModel.SelectedDay` içinde durur. Harita, grafik ve kartlar onu dinler, kendi kopyasını saklamaz. Gözlemci (observer) kalıbı ile tek doğruluk kaynağının birlikte kullanılmasıdır.
+
+### Hesap
+
+**Tarihi ızgara konumuna çevirme:** İlk pazartesiden beri geçen günün 7'ye bölümü haftanın sütununu, kalanı satırını verir. Ay adları doğru sütuna böyle yerleşir.
+
+**Aynı hesap, farklı aralık:** Gün, hafta ve son 4 hafta aynı `PeriodStatistics` hesabını kullanır, yalnızca başlangıç ve bitiş günü değişir. SQL'de sorguyu kopyalamak yerine parametre vermekle aynı fikirdir.
+
+### Renk
+
+**Yazı dışındaki işaretlerde kontrast:** Yazı için WCAG ölçütü 4,5, nokta gibi işaretler için 3'tür. Tek renkli nokta haritanın beş tonunda birden görünmez, bu yüzden koyu karede beyaz, açık karede koyudur. Test beş tonu da denetler.
+
+### Yayın
+
+**Küçük sürüm (minor release):** Uyumu bozmadan özellik eklenince ortadaki sayı artar: 1.0.0'dan 1.1.0'a. Kayıt dosyasının yapısı değişmedi.

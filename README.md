@@ -58,6 +58,7 @@ Değişiklikler hemen geçerli olur, kaydetmek gerekmez.
 - **Bu hafta:** Pazartesiden bugüne çalışılan süre ve günlere dağılımı
 - **Ortalama seans ve en verimli saat:** Son 4 haftaya bakar. En verimli saat, en çok dakika çalışılan saattir.
 - **Isı haritası:** Son 26 haftanın her günü bir karedir, çalışma arttıkça kare açılır.
+- **Gün seçme:** Haritada veya hafta grafiğinde bir güne tıkla. Kartlar ve hafta grafiği o haftayı, "Günün saatleri" o günü gösterir. "Genel görünüm" tuşu, boşluk veya aynı güne yeniden tıklamak seçimi kaldırır.
 
 ## Pencere kapalıyken
 
