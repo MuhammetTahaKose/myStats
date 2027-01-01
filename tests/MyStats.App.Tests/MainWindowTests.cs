@@ -1,5 +1,10 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
 using MyStats.Domain;
 
 namespace MyStats.App.Tests;
@@ -34,11 +39,75 @@ public class MainWindowTests
         ShowEveryScreen(screens);
 
         Assert.Equal(5, screens.Items.Count);
+        CheckDaySelection(screens, app.Main.Statistics);
 
         // Küçük sayacın kaynak adları da burada denenmiş olur.
         _ = new MiniTimerWindow(app.Timer, app.Main.SettingsStore, window);
 
         CheckToolTips(application);
+    }
+
+    private static void CheckDaySelection(TabControl screens, StatisticsViewModel statistics)
+    {
+        // Binding'lerin bir kısmı sırada bekler. Onlar işlenince ekran yeniden ölçülür.
+        Show(screens, index: 2);
+        WaitForBindings(screens);
+        Show(screens, index: 2);
+
+        // 1 Ocak perşembe, hem haritada hem grafikte. İkisi de basılınca aynı günü seçer.
+        List<Button> today = FindDays(screens).Where(button => GetDay(button) == new DateOnly(2026, 1, 1)).ToList();
+        Assert.Equal(2, today.Count);
+
+        foreach (Button button in today)
+        {
+            Press(button);
+            Assert.Equal(new DateOnly(2026, 1, 1), statistics.SelectedDay);
+            Assert.All(FindDays(screens), day => Assert.Equal(today.Contains(day), Selector.GetIsSelected(day)));
+
+            Press(button);
+            Assert.Null(statistics.SelectedDay);
+            Assert.DoesNotContain(FindDays(screens), Selector.GetIsSelected);
+        }
+
+        // Cuma, cumartesi ve pazar henüz gelmedi: haritada 3, grafikte 3 kapalı gün.
+        Assert.Equal(6, FindDays(screens).Count(day => !day.IsEnabled));
+        Assert.All(FindDays(screens), day => Assert.Equal(GetDay(day) != null, day.IsEnabled));
+    }
+
+    // Fareyle tıklamanın ve Enter'ın yaptığı işi yapar.
+    private static void Press(Button button)
+    {
+        ((IInvokeProvider)new ButtonAutomationPeer(button)).Invoke();
+        WaitForBindings(button);
+    }
+
+    private static void WaitForBindings(DispatcherObject element) =>
+        element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+    private static DateOnly? GetDay(Button button) => button.DataContext switch
+    {
+        HeatDay day => day.Day,
+        ChartBar bar => bar.Day,
+        _ => throw new ArgumentException("Bu düğme bir gün değil."),
+    };
+
+    private static List<Button> FindDays(DependencyObject parent)
+    {
+        List<Button> days = [];
+
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+
+            if (child is Button { DataContext: HeatDay or ChartBar } button)
+            {
+                days.Add(button);
+            }
+
+            days.AddRange(FindDays(child));
+        }
+
+        return days;
     }
 
     // Ayrı bir test değildir: bir süreçte yalnızca bir Application kurulabilir, ortak stiller de ondan okunur.
@@ -67,11 +136,16 @@ public class MainWindowTests
     {
         for (int i = 0; i < screens.Items.Count; i++)
         {
-            screens.SelectedIndex = i;
-
-            // Pencere gösterilmez. Ölçmek, ekrandaki bütün kalıpların (template) kurulmasına yeter.
-            screens.Measure(new Size(1120, 720));
-            screens.Arrange(new Rect(0, 0, 1120, 720));
+            Show(screens, i);
         }
+    }
+
+    private static void Show(TabControl screens, int index)
+    {
+        screens.SelectedIndex = index;
+
+        // Pencere gösterilmez. Ölçmek, ekrandaki bütün kalıpların (template) kurulmasına yeter.
+        screens.Measure(new Size(1120, 720));
+        screens.Arrange(new Rect(0, 0, 1120, 720));
     }
 }
