@@ -6,14 +6,14 @@ namespace MyStats.App;
 /// <summary>"Günlere göre dakika" grafiği: bir haftanın yedi günü. Oluştuktan sonra değişmez.</summary>
 public class WeekChart
 {
-    // Windows'un dili ne olursa olsun gün ve ay adları Türkçe yazılır.
+    // Windows'un dili ne olursa olsun gün adları Türkçe yazılır.
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     /// <param name="monday">Gösterilecek haftanın ilk günü.</param>
     public WeekChart(FocusStatistics statistics, DateOnly monday)
     {
         Monday = monday;
-        RangeText = FormatRange(monday, monday.AddDays(6));
+        RangeText = DateRangeText.Format(monday, monday.AddDays(6));
         Bars = CreateBars(statistics, monday);
     }
 
@@ -24,16 +24,6 @@ public class WeekChart
 
     /// <summary>Pazartesiden pazara yedi çubuk.</summary>
     public IReadOnlyList<ChartBar> Bars { get; }
-
-    // Ay veya yıl, yalnızca iki uçta farklıysa iki kez yazılır.
-    private static string FormatRange(DateOnly first, DateOnly last)
-    {
-        string start = first.Year != last.Year ? first.ToString("d MMMM yyyy", Turkish) + " - "
-            : first.Month != last.Month ? first.ToString("d MMMM", Turkish) + " - "
-            : $"{first.Day}-";
-
-        return start + last.ToString("d MMMM yyyy", Turkish);
-    }
 
     private static List<ChartBar> CreateBars(FocusStatistics statistics, DateOnly monday)
     {

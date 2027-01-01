@@ -3,23 +3,15 @@ using MyStats.Domain;
 
 namespace MyStats.App;
 
-/// <summary>İstatistik ekranının seçimden etkilenmeyen yazıları ve çizimleri. Oluştuktan sonra değişmez.</summary>
+/// <summary>İstatistik ekranının seçimden etkilenmeyen bölümü: ısı haritası. Oluştuktan sonra değişmez.</summary>
 public class StatisticsPage
 {
     // Windows'un dili ne olursa olsun gün adları Türkçe yazılır.
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
-    private const string NoValue = "-";
-
     public StatisticsPage(FocusStatistics statistics)
     {
         HasSessions = statistics.Days.Count > 0;
-        WeekText = DurationText.Format(statistics.ThisWeek);
-        LastWeekText = $"Geçen hafta {DurationText.Format(statistics.LastWeek)}";
-        AverageText = statistics.AverageSession is { } average ? DurationText.Format(average) : NoValue;
-        RecentText = $"Son 4 hafta, {statistics.RecentSessions} seans";
-        BestHourText = statistics.BestHour is { } hour ? FormatHour(hour) : NoValue;
-        HourBars = CreateHourBars(statistics);
         HeatDays = CreateHeatDays(statistics);
         MonthLabels = CreateMonthLabels(statistics.Today);
         WorkedDaysText = $"{statistics.Days.Count} gün çalışıldı";
@@ -27,19 +19,6 @@ public class StatisticsPage
 
     /// <summary>Son 26 haftada biten seans var mı? Yoksa grafikler yerine bir açıklama görünür.</summary>
     public bool HasSessions { get; }
-
-    public string WeekText { get; }
-
-    public string LastWeekText { get; }
-
-    public string AverageText { get; }
-
-    public string RecentText { get; }
-
-    public string BestHourText { get; }
-
-    /// <summary>Günün 24 saati.</summary>
-    public IReadOnlyList<ChartBar> HourBars { get; }
 
     /// <summary>
     /// Isı haritasının kareleri. Izgara satır satır dolduğu için sıra da öyledir:
@@ -51,22 +30,6 @@ public class StatisticsPage
     public IReadOnlyList<string> MonthLabels { get; }
 
     public string WorkedDaysText { get; }
-
-    private static List<ChartBar> CreateHourBars(FocusStatistics statistics)
-    {
-        TimeSpan longest = statistics.Hours.Max();
-
-        return statistics.Hours.Select((worked, hour) =>
-        {
-            BarKind kind = worked == TimeSpan.Zero ? BarKind.Empty
-                : hour == statistics.BestHour ? BarKind.Best
-                : BarKind.Dim;
-
-            return new ChartBar(
-                "", "", ChartBar.GetRatio(worked, longest), kind,
-                $"{FormatHour(hour)}: {DurationText.Format(worked)}");
-        }).ToList();
-    }
 
     private static List<HeatDay> CreateHeatDays(FocusStatistics statistics)
     {
@@ -116,6 +79,4 @@ public class StatisticsPage
 
         return labels;
     }
-
-    private static string FormatHour(int hour) => $"{hour:00}:00";
 }

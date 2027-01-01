@@ -484,23 +484,26 @@
                         <UniformGrid x:Name="StatisticsNumbers">
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Bu hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding Page.WeekText}" FontSize="28" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Page.LastWeekText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Summary.WeekTitle}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Summary.WeekText}" FontSize="28" FontWeight="SemiBold" />
+                                    <!-- Uzun yazı alt satıra geçmez, sığana kadar küçülür: kart uzasaydı tıklanan gün farenin altından kayardı. -->
+                                    <Viewbox Height="18" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                                        <TextBlock Text="{Binding Summary.WeekNote}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    </Viewbox>
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Ortalama seans" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding Page.AverageText}" FontSize="28" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Page.RecentText}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Summary.AverageTitle}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Summary.AverageText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Summary.AverageNote}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="En verimli saat" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <TextBlock Text="{Binding Page.BestHourText}" FontSize="28" FontWeight="SemiBold" />
-                                    <TextBlock Text="Son 4 hafta" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="{Binding Summary.BestHourText}" FontSize="28" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Summary.BestHourNote}" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
@@ -548,30 +551,50 @@
                             </Border>
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
-                                    <TextBlock Text="Günün saatleri" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
-                                    <ItemsControl ItemsSource="{Binding Page.HourBars}" Focusable="False">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <UniformGrid Rows="1" />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Height="140" Background="Transparent" ToolTip="{Binding Description}">
-                                                    <Border Style="{StaticResource Bar}" Margin="1,0"
-                                                            Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=132}" />
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <!-- Dört eşit sütun: her yazı altı saatlik dilimin başında durur. -->
-                                    <UniformGrid Rows="1" Margin="0,6,0,0" TextElement.FontSize="13"
-                                                 TextElement.Foreground="{StaticResource MutedTextBrush}">
-                                        <TextBlock Text="00" />
-                                        <TextBlock Text="06" />
-                                        <TextBlock Text="12" />
-                                        <TextBlock Text="18" />
-                                    </UniformGrid>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Summary.HoursNote}" FontSize="13" />
+                                        <TextBlock Text="Günün saatleri" FontSize="13" Foreground="{StaticResource MutedTextBrush}" />
+                                    </DockPanel>
+                                    <Grid>
+                                        <StackPanel>
+                                            <StackPanel.Style>
+                                                <Style TargetType="StackPanel">
+                                                    <Style.Triggers>
+                                                        <!-- Hidden: görünmez ama yerini korur, kartın boyu değişmez. -->
+                                                        <DataTrigger Binding="{Binding Summary.IsEmptyDay}" Value="True">
+                                                            <Setter Property="Visibility" Value="Hidden" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </StackPanel.Style>
+                                            <ItemsControl ItemsSource="{Binding Summary.HourBars}" Focusable="False">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <UniformGrid Rows="1" />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Height="140" Background="Transparent" ToolTip="{Binding Description}">
+                                                            <Border Style="{StaticResource Bar}" Margin="1,0"
+                                                                    Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=132}" />
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <!-- Dört eşit sütun: her yazı altı saatlik dilimin başında durur. -->
+                                            <UniformGrid Rows="1" Margin="0,6,0,0" TextElement.FontSize="13"
+                                                         TextElement.Foreground="{StaticResource MutedTextBrush}">
+                                                <TextBlock Text="00" />
+                                                <TextBlock Text="06" />
+                                                <TextBlock Text="12" />
+                                                <TextBlock Text="18" />
+                                            </UniformGrid>
+                                        </StackPanel>
+                                        <TextBlock Text="Bu gün çalışma yok" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                   Visibility="{Binding Summary.IsEmptyDay, Converter={StaticResource ShowIf}}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>

@@ -17,6 +17,7 @@ public class StatisticsViewModel : ObservableObject
         _statistics = Read();
         Page = new StatisticsPage(_statistics);
         Week = new WeekChart(_statistics, _statistics.Monday);
+        Summary = new StatisticsSummary(_statistics, selectedDay: null);
         SelectDayCommand = new RelayCommand<DateOnly>(day => SelectedDay = day == SelectedDay ? null : day);
         ClearSelectionCommand = new RelayCommand(() => SelectedDay = null);
     }
@@ -26,6 +27,9 @@ public class StatisticsViewModel : ObservableObject
 
     /// <summary>Seçili günün haftası, seçim yoksa bu hafta.</summary>
     public WeekChart Week { get; private set => Set(ref field, value); }
+
+    /// <summary>Kartlar ve günün saatleri. Seçim yoksa genel durumu anlatır.</summary>
+    public StatisticsSummary Summary { get; private set => Set(ref field, value); }
 
     /// <summary>
     /// Tıklanan gün, seçim yoksa null. Yalnızca burada tutulur: harita ve grafik onu izler, kendi kopyalarını saklamaz.
@@ -39,6 +43,7 @@ public class StatisticsViewModel : ObservableObject
             {
                 Notify(nameof(HasSelection));
                 ShowWeek();
+                Summary = new StatisticsSummary(_statistics, value);
             }
         }
     }
@@ -57,6 +62,7 @@ public class StatisticsViewModel : ObservableObject
         _statistics = Read();
         Page = new StatisticsPage(_statistics);
         Week = new WeekChart(_statistics, _statistics.Monday);
+        Summary = new StatisticsSummary(_statistics, selectedDay: null);
     }
 
     // Aynı haftada başka gün seçilince çubuklar yeniden kurulmaz, klavye odağı da basılan günde kalır.

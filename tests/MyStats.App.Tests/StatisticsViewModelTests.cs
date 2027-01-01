@@ -16,7 +16,7 @@ public class StatisticsViewModelTests : IDisposable
         StatisticsPage page = Open();
 
         Assert.False(page.HasSessions);
-        Assert.Equal(("0 dk", "-", "-"), (page.WeekText, page.AverageText, page.BestHourText));
+        Assert.Equal(("0 dk", "-", "-"), (Statistics.Summary.WeekText, Statistics.Summary.AverageText, Statistics.Summary.BestHourText));
         Assert.All(Statistics.Week.Bars, bar => Assert.Equal(BarKind.Empty, bar.Kind));
     }
 
@@ -27,9 +27,9 @@ public class StatisticsViewModelTests : IDisposable
         StatisticsPage page = Open();
 
         Assert.True(page.HasSessions);
-        Assert.Equal(("25 dk", "25 dk", "17:00"), (page.WeekText, page.AverageText, page.BestHourText));
+        Assert.Equal(("25 dk", "25 dk", "17:00"), (Statistics.Summary.WeekText, Statistics.Summary.AverageText, Statistics.Summary.BestHourText));
         Assert.Equal(new ChartBar("Per", "25", 1, BarKind.Now, "Perşembe: 25 dk", new DateOnly(2026, 1, 1)), Statistics.Week.Bars[3]);
-        Assert.Equal(new ChartBar("", "", 1, BarKind.Best, "17:00: 25 dk"), page.HourBars[17]);
+        Assert.Equal(new ChartBar("", "", 1, BarKind.Best, "17:00: 25 dk"), Statistics.Summary.HourBars[17]);
     }
 
     [Fact]
@@ -39,14 +39,14 @@ public class StatisticsViewModelTests : IDisposable
         _app.Timer.NewSessionCommand.Execute(null);
         _app.Clock.Advance(minutes: 24 * 60);
         _app.WorkAndEnd(minutes: 10);
-        StatisticsPage page = Open();
+        Open();
 
         Assert.Equal(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"], Statistics.Week.Bars.Select(bar => bar.Label));
         Assert.Equal((1, BarKind.Normal), (Statistics.Week.Bars[3].Ratio, Statistics.Week.Bars[3].Kind));
         Assert.Equal((0.5, BarKind.Now), (Statistics.Week.Bars[4].Ratio, Statistics.Week.Bars[4].Kind));
 
         // Çubukların toplamı üstteki sayıya eşittir.
-        Assert.Equal("30 dk", page.WeekText);
+        Assert.Equal("30 dk", Statistics.Summary.WeekText);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class StatisticsViewModelTests : IDisposable
             .ToList();
 
     private static StatisticsPage CreatePage(DateOnly today) =>
-        new(FocusStatistics.Create([], today, TimeZoneInfo.Utc));
+        new(new FocusStatistics([], today, TimeZoneInfo.Utc));
 
     [Fact]
     public void SelectedDay_ShowsItsWeek()
@@ -184,6 +184,91 @@ public class StatisticsViewModelTests : IDisposable
         Assert.All(page.HeatDays, day => Assert.Equal(day.Level == null, day.Day == null));
     }
 
+    [Fact]
+    public void WithoutSelection_CardsLookAtThisWeekAndLast4Weeks()
+    {
+        WorkOnThreeDays();
+
+        // 20 dakika bu hafta, 25 ve 10 dakika geçen hafta çalışıldı.
+        AssertGeneralCards();
+    }
+
+    [Fact]
+    public void SelectedDay_MovesCardsToItsWeekAndHoursToTheDay()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 2));
+
+        AssertCards(
+            "Seçilen hafta", "35 dk", "29 Ara - 4 Oca, önceki hafta 0 dk",
+            "Haftalık ortalama seans", "17 dk", "29 Ara - 4 Oca, 2 seans", "29 Ara - 4 Oca");
+
+        // Karttaki toplam, çubukların toplamıdır. Saatler ise yalnızca 2 Ocak'ın 10 dakikasıdır.
+        Assert.Equal(35, Statistics.Week.Bars.Sum(bar => bar.Text == "" ? 0 : int.Parse(bar.Text, CultureInfo.InvariantCulture)));
+        Assert.Equal("2 Ocak 2026", Statistics.Summary.HoursNote);
+        Assert.Equal("17:00: 10 dk", Assert.Single(Statistics.Summary.HourBars, bar => bar.Kind != BarKind.Empty).Description);
+    }
+
+    [Fact]
+    public void SelectedDayOfThisWeek_KeepsTheTitle()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 9));
+
+        Assert.Equal(("Bu hafta", "5-11 Ocak, önceki hafta 35 dk"), (Statistics.Summary.WeekTitle, Statistics.Summary.WeekNote));
+    }
+
+    [Fact]
+    public void DayWithoutWork_IsExplainedButItsWeekIsShown()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 3));
+
+        Assert.True(Statistics.Summary.IsEmptyDay);
+        Assert.Equal("35 dk", Statistics.Summary.WeekText);
+    }
+
+    [Fact]
+    public void FirstWeekOfTheMap_HasNoComparison()
+    {
+        Open();
+        DateOnly first = FocusStatistics.GetFirstDay(new DateOnly(2026, 1, 1));
+
+        Select(first);
+        Assert.Equal("7-13 Temmuz", Statistics.Summary.WeekNote);
+
+        Select(first.AddDays(7));
+        Assert.Equal("14-20 Temmuz, önceki hafta 0 dk", Statistics.Summary.WeekNote);
+    }
+
+    [Fact]
+    public void ClearingTheSelection_BringsTheGeneralCardsBack()
+    {
+        WorkOnThreeDays();
+        Select(new DateOnly(2026, 1, 3));
+        Statistics.ClearSelectionCommand.Execute(null);
+
+        AssertGeneralCards();
+    }
+
+    private void AssertGeneralCards()
+    {
+        AssertCards("Bu hafta", "20 dk", "Geçen hafta 35 dk", "Ortalama seans", "18 dk", "Son 4 hafta, 3 seans", "Son 4 hafta");
+        Assert.Equal(("", false), (Statistics.Summary.HoursNote, Statistics.Summary.IsEmptyDay));
+    }
+
+    private void AssertCards(params string[] expected)
+    {
+        StatisticsSummary summary = Statistics.Summary;
+        string[] actual =
+        [
+            summary.WeekTitle, summary.WeekText, summary.WeekNote,
+            summary.AverageTitle, summary.AverageText, summary.AverageNote, summary.BestHourNote,
+        ];
+
+        Assert.Equal(expected, actual);
+    }
+
     [Theory]
     [InlineData("2026-10-12", "12-18 Ekim 2026")]
     [InlineData("2026-09-28", "28 Eylül - 4 Ekim 2026")]
@@ -192,7 +277,7 @@ public class StatisticsViewModelTests : IDisposable
     {
         DateOnly day = DateOnly.Parse(monday, CultureInfo.InvariantCulture);
 
-        Assert.Equal(expected, new WeekChart(FocusStatistics.Create([], day, TimeZoneInfo.Utc), day).RangeText);
+        Assert.Equal(expected, new WeekChart(new FocusStatistics([], day, TimeZoneInfo.Utc), day).RangeText);
     }
 
     private StatisticsViewModel Statistics => _app.Main.Statistics;
