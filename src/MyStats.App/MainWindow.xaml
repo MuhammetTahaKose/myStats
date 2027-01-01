@@ -534,14 +534,16 @@
                                                     <StackPanel>
                                                         <!-- 140: en uzun çubuk (110) ve üstündeki sayı -->
                                                         <DockPanel Height="140" LastChildFill="False">
-                                                            <Border DockPanel.Dock="Bottom" Style="{StaticResource Bar}" Margin="5,0" MaxWidth="38"
+                                                            <Border DockPanel.Dock="Bottom" Style="{StaticResource WeekBar}" Margin="5,0" MaxWidth="38"
                                                                     HorizontalAlignment="Stretch"
                                                                     Height="{Binding Ratio, Converter={StaticResource Scale}, ConverterParameter=110}" />
                                                             <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text}" FontSize="13" Margin="0,0,0,4"
                                                                        HorizontalAlignment="Center" />
                                                         </DockPanel>
-                                                        <TextBlock Text="{Binding Label}" FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"
-                                                                   Foreground="{StaticResource MutedTextBrush}" />
+                                                        <Grid Margin="0,6,0,0">
+                                                            <Border Style="{StaticResource WeekMark}" />
+                                                            <TextBlock Text="{Binding Label}" Style="{StaticResource WeekLabel}" />
+                                                        </Grid>
                                                     </StackPanel>
                                                 </Button>
                                             </DataTemplate>
@@ -604,8 +606,8 @@
                                 <!-- Yanını ApplyLayout seçer: genişken solda, darken üstte. -->
                                 <StackPanel x:Name="HeatmapText" VerticalAlignment="Center">
                                     <!-- Canvas yer kaplamaz: tuş çıkınca harita kaymaz ve aynı kareye yeniden tıklanabilir. -->
-                                    <Canvas HorizontalAlignment="Right">
-                                        <Button Canvas.Right="0" Canvas.Top="-4" Content="Genel görünüm" Style="{StaticResource SecondaryButton}"
+                                    <Canvas HorizontalAlignment="Left">
+                                        <Button Canvas.Left="0" Canvas.Top="-34" Content="Genel görünüm" Style="{StaticResource SecondaryButton}"
                                                 Width="104" Height="24" Margin="0" FontSize="12"
                                                 Command="{Binding ClearSelectionCommand}"
                                                 Visibility="{Binding HasSelection, Converter={StaticResource ShowIf}}" />

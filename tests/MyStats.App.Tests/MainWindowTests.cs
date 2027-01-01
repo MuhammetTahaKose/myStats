@@ -63,10 +63,12 @@ public class MainWindowTests
             Press(button);
             Assert.Equal(new DateOnly(2026, 1, 1), statistics.SelectedDay);
             Assert.All(FindDays(screens), day => Assert.Equal(today.Contains(day), Selector.GetIsSelected(day)));
+            Assert.Equal(today.Single(day => day.DataContext is HeatDay), FindDays(screens).Single(HasDot));
 
             Press(button);
             Assert.Null(statistics.SelectedDay);
             Assert.DoesNotContain(FindDays(screens), Selector.GetIsSelected);
+            Assert.DoesNotContain(FindDays(screens), HasDot);
         }
 
         // Cuma, cumartesi ve pazar henüz gelmedi: haritada 3, grafikte 3 kapalı gün.
@@ -90,6 +92,10 @@ public class MainWindowTests
         ChartBar bar => bar.Day,
         _ => throw new ArgumentException("Bu düğme bir gün değil."),
     };
+
+    // Nokta yalnızca haritanın karelerinde vardır, grafiğin sütunlarında bulunamaz.
+    private static bool HasDot(Button day) =>
+        day.Template.FindName("Dot", day) is UIElement { Visibility: Visibility.Visible };
 
     private static List<Button> FindDays(DependencyObject parent)
     {
